@@ -1,4 +1,4 @@
-"""Python source tree -> code graph (nodes + edges). Standard library only.
+"""Python source tree -> code graph (nodes + edges).
 
 Pass 1 (`_FileParser`) turns each file into `Scope` records: modules, classes and
 functions, the names each scope binds, and the raw call / reference sites in it.

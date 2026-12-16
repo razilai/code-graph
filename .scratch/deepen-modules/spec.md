@@ -63,7 +63,7 @@ graph.json's format does not change and the schema version is not bumped.
 29. As a graphify maintainer, I want resolution results to stay independent of file order, so that the guarantee the per-depth memo provides today survives the refactor.
 30. As a graphify maintainer, I want a regression test for a long alias chain before the resolver is touched, so that the current budget behaviour is pinned down.
 31. As a graphify maintainer, I want a golden graph.json comparison, so that any refactor that changes extraction output fails loudly.
-32. As a contributor, I want the package to stay stdlib-only and Python 3.10-compatible, so that install stays `pip install -e .` with no extras.
+32. As a contributor, I want the package to stay Python 3.10-compatible, so that it runs on every Python the README promises.
 33. As a contributor, I want each deepening to land as its own green change, so that review and bisecting stay easy.
 34. As a future architecture reviewer, I want any candidate that turned out impossible recorded as an ADR, so that it isn't re-suggested.
 

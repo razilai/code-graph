@@ -2054,7 +2054,7 @@
    "signature": "def main(argv: list[str] | None=None) -> None"
   },
   {
-   "doc": "Python source tree -> code graph (nodes + edges). Standard library only.",
+   "doc": "Python source tree -> code graph (nodes + edges).",
    "end_line": 741,
    "file": "graphify/extract.py",
    "id": "graphify.extract",

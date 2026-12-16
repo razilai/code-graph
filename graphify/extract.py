@@ -1,4 +1,4 @@
-"""Python source tree -> code graph (nodes + edges). Standard library only.
+"""Python source tree -> code graph (nodes + edges).
 
 `extract` runs three steps. The module index (`_ModuleIndex`) names every file as a
 module. Parsing (`_FileParser`) turns each file into `Scope` records: modules, classes

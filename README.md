@@ -5,7 +5,7 @@ codebase into a graph of modules, classes, functions and methods, so an agent ca
 "who calls this?", "what breaks if I change it?" or "how does A reach B?" instead of
 grepping and reading files.
 
-It has no dependencies (standard library `ast` only) and needs Python 3.10 or newer. It indexes
+It needs Python 3.10 or newer. It indexes
 about 100k lines in under a second.
 
 ## Install
