@@ -4,9 +4,9 @@ from __future__ import annotations
 import json
 import os
 from collections import Counter, defaultdict
-from collections.abc import Collection
+from collections.abc import Callable, Collection
+from enum import Enum
 from pathlib import Path
-from typing import Callable
 
 from graphify.extract import collect_files, extract
 from graphify.vocabulary import Kind, Rel
@@ -15,8 +15,15 @@ GRAPH_DIR = "graphify-out"
 GRAPH_FILE = "graph.json"
 SCHEMA = 1
 
-OUT = "out"   # edge direction: from the node
-IN = "in"     # edge direction: into the node
+
+class Direction(str, Enum):
+    """Which of a node's edges to follow."""
+    OUT = "out"   # from the node
+    IN = "in"     # into the node
+
+
+OUT = Direction.OUT
+IN = Direction.IN
 
 
 def build(root: Path, out_dir: Path | None = None, *, graph_file: Path | None = None) -> tuple[Path, dict]:
@@ -96,7 +103,7 @@ def _stale_files(graph_file: Path, meta: dict) -> list[str]:
 
 
 def open_graph(graph_file: Path | None = None, *, refresh: bool = True,
-               on_rebuild: Callable[[Path], None] | None = None) -> "Graph":
+               on_rebuild: Callable[[Path], None] | None = None) -> Graph:
     """Open graph_file (default: nearest graphify-out/graph.json at or above the cwd), fresh.
 
     A stale graph (files added, removed or edited, or an older schema) is rebuilt into
@@ -140,10 +147,10 @@ class Graph:
             if e["relation"] != Rel.CONTAINS:
                 self.degree.update((e["source"], e["target"]))
 
-    def edges(self, nid: str, direction: str, rels: Collection[str] | None = None) -> list[tuple[str, dict]]:
+    def edges(self, nid: str, direction: Direction | str, rels: Collection[str] | None = None) -> list[tuple[str, dict]]:
         """(other end, edge) for nid's edges in direction OUT or IN, of the given relations
-        (default all), in graph.json order."""
-        edges, end = (self._out, "target") if direction == OUT else (self._in, "source")
+        (default all), in graph.json order. Any other direction raises ValueError."""
+        edges, end = (self._out, "target") if Direction(direction) is OUT else (self._in, "source")
         return [(e[end], e) for e in edges.get(nid, ()) if rels is None or e["relation"] in rels]
 
     def members(self, module_id: str) -> list[tuple[str, int]]:

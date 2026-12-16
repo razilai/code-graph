@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 from graphify import query as Q
-from graphify.graph import ForeignGraph, Graph, NoGraph, OldSchema, Unreadable, build, open_graph
+from graphify.graph import IN, OUT, ForeignGraph, Graph, NoGraph, OldSchema, Unreadable, build, open_graph
 from graphify.lookup import Ambiguous, NotFound, lookup
 from graphify.vocabulary import Kind
 
@@ -72,7 +72,7 @@ def main(argv: list[str] | None = None) -> None:
     e.add_argument("-n", type=int, default=25, help="max entries per edge group")
     e.set_defaults(run=lambda g, a: Q.explain(g, _one(g, a.name), a.n))
 
-    for cmd, direction, text in (("callers", "in", "who calls NAME"), ("callees", "out", "what NAME calls")):
+    for cmd, direction, text in (("callers", IN, "who calls NAME"), ("callees", OUT, "what NAME calls")):
         c = sub.add_parser(cmd, help=text)
         c.add_argument("name")
         c.add_argument("-d", "--depth", type=int, default=1)

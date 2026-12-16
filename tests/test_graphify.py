@@ -272,6 +272,15 @@ def test_graph_edges_by_relation_and_direction(project):
     assert g.edges("no.such.node", G.IN) == []
 
 
+def test_graph_edges_rejects_an_unknown_direction(project):
+    # A typo must not silently read as incoming edges.
+    _, g = project
+    with pytest.raises(ValueError):
+        g.edges("pkg.service.Service.run", "outgoing")
+    with pytest.raises(ValueError):
+        g.edges("no.such.node", "sideways")
+
+
 def test_graph_module_members(project):
     _, g = project
     # Every definition in the module's file, in source order, with its nesting depth (1 = top level).
