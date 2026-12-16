@@ -174,7 +174,7 @@ def project(tmp_path_factory) -> tuple[Path, Graph]:
 
 
 def has(g: Graph, src: str, rel: str, dst: str) -> bool:
-    return any(e["target"] == dst and e["relation"] == rel for e in g.out[src])
+    return any(t == dst for t, _ in g.edges(src, G.OUT, (rel,)))
 
 
 def _snapshot(data: dict) -> str:
@@ -246,16 +246,54 @@ def test_no_edge(project, src, rel, dst):
 def test_graph_speaks_only_the_vocabulary(project):
     # The fixture exercises every relation and node kind, and nothing outside the vocabulary.
     _, g = project
-    assert {e["relation"] for es in g.out.values() for e in es} == set(RELATIONS)
+    assert {e["relation"] for n in g.nodes for _, e in g.edges(n, G.OUT)} == set(RELATIONS)
     assert {n["kind"] for n in g.nodes.values()} == set(KINDS)
     externals = {n for n, d in g.nodes.items() if d["kind"] == Kind.EXTERNAL}
     assert externals and all(n.startswith(EXTERNAL_PREFIX) for n in externals)
     assert not any(n.startswith(EXTERNAL_PREFIX) for n in g.nodes.keys() - externals)
 
 
+# --------------------------------------------------------------------------- Graph questions
+
+
+def test_graph_edges_by_relation_and_direction(project):
+    _, g = project
+    run = "pkg.service.Service.run"
+    assert [o for o, _ in g.edges(run, G.OUT, (Rel.CALLS,))] == [
+        "pkg.service.Service.get", "pkg.models.Base.save", "pkg.service.helper", "pkg.db.Database.query"]
+    assert [o for o, _ in g.edges(run, G.OUT, (Rel.REFERENCES,))] == ["pkg.service.Service.handle"]
+    assert [o for o, _ in g.edges(run, G.IN)] == ["pkg.service.Service", "pkg.service.main"]
+    helper_in = g.edges("pkg.service.helper", G.IN, (Rel.CALLS, Rel.IMPORTS))
+    assert [(o, e["relation"]) for o, e in helper_in] == [
+        ("app", Rel.CALLS), ("app", Rel.IMPORTS), ("pkg.service.Service.run", Rel.CALLS),
+        ("pkg.service.main.inner", Rel.CALLS)]
+    assert all(e["target"] == "pkg.service.helper" for _, e in helper_in)
+    assert g.edges("pkg.service.helper", G.OUT) == []
+    assert g.edges("no.such.node", G.IN) == []
+
+
+def test_graph_module_members(project):
+    _, g = project
+    # Every definition in the module's file, in source order, with its nesting depth (1 = top level).
+    assert g.members("pkg.service") == [
+        ("pkg.service.Service", 1), ("pkg.service.Service.__init__", 2), ("pkg.service.Service.get", 2),
+        ("pkg.service.Service.run", 2), ("pkg.service.Service.handle", 2), ("pkg.service.helper", 1),
+        ("pkg.service.make", 1), ("pkg.service.main", 1), ("pkg.service.main.inner", 2),
+        ("pkg.service.shadow", 1)]
+    assert g.members("pkg") == []                  # __init__.py defines nothing
+    assert g.members("ext:json") == []
+
+
+def test_graph_knows_external_nodes(project):
+    _, g = project
+    assert [n for n in g.nodes if g.is_external(n)] == ["ext:json", "ext:typing"]
+    assert not g.is_external("pkg.service")
+    assert not g.is_external("no.such.node")
+
+
 def test_shadowed_names_do_not_resolve(project):
     _, g = project
-    assert not any(e["relation"] == Rel.CALLS for e in g.out["pkg.service.shadow"])
+    assert not g.edges("pkg.service.shadow", G.OUT, (Rel.CALLS,))
 
 
 def test_import_of_missing_submodule_does_not_recurse(tmp_path):
@@ -775,4 +813,4 @@ def test_star_import_of_itself(tmp_path):
         "app.py": "from pkg import f, missing\n\nf()\nmissing()\n",
     })
     assert has(g, "app", Rel.CALLS, "pkg.sub.f")
-    assert not any("missing" in e["target"] for e in g.out["app"])
+    assert not any("missing" in t for t, _ in g.edges("app", G.OUT))
