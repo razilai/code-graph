@@ -1,0 +1,2781 @@
+{
+ "edges": [
+  {
+   "count": 1,
+   "line": 1,
+   "relation": "imports",
+   "source": "graphify.__main__",
+   "target": "graphify.cli.main"
+  },
+  {
+   "count": 1,
+   "line": 10,
+   "relation": "imports",
+   "source": "graphify.cli",
+   "target": "graphify.query"
+  },
+  {
+   "count": 1,
+   "line": 100,
+   "relation": "calls",
+   "source": "graphify.cli.main",
+   "target": "graphify.query.outline"
+  },
+  {
+   "count": 1,
+   "line": 101,
+   "relation": "contains",
+   "source": "graphify.query",
+   "target": "graphify.query._grouped"
+  },
+  {
+   "count": 1,
+   "line": 101,
+   "relation": "references",
+   "source": "graphify.query._grouped",
+   "target": "graphify.graph.Graph"
+  },
+  {
+   "count": 1,
+   "line": 103,
+   "relation": "contains",
+   "source": "graphify.extract",
+   "target": "graphify.extract.annotation_parts"
+  },
+  {
+   "count": 1,
+   "line": 104,
+   "relation": "calls",
+   "source": "graphify.cli.main",
+   "target": "graphify.cli._build"
+  },
+  {
+   "count": 1,
+   "line": 104,
+   "relation": "contains",
+   "source": "graphify.graph.Graph",
+   "target": "graphify.graph.Graph._file_nodes"
+  },
+  {
+   "count": 1,
+   "line": 106,
+   "relation": "calls",
+   "source": "graphify.cli.main",
+   "target": "graphify.cli._load"
+  },
+  {
+   "count": 1,
+   "line": 109,
+   "relation": "contains",
+   "source": "graphify.graph.Graph",
+   "target": "graphify.graph.Graph._rank"
+  },
+  {
+   "count": 1,
+   "line": 11,
+   "relation": "imports",
+   "source": "graphify.cli",
+   "target": "graphify.graph"
+  },
+  {
+   "count": 1,
+   "line": 11,
+   "relation": "imports",
+   "source": "graphify.cli",
+   "target": "graphify.graph.Graph"
+  },
+  {
+   "count": 1,
+   "line": 11,
+   "relation": "imports",
+   "source": "graphify.cli",
+   "target": "graphify.graph.build"
+  },
+  {
+   "count": 1,
+   "line": 11,
+   "relation": "imports",
+   "source": "graphify.cli",
+   "target": "graphify.graph.find_graph"
+  },
+  {
+   "count": 1,
+   "line": 11,
+   "relation": "imports",
+   "source": "graphify.cli",
+   "target": "graphify.graph.stale_files"
+  },
+  {
+   "count": 1,
+   "line": 110,
+   "relation": "calls",
+   "source": "graphify.cli",
+   "target": "graphify.cli.main"
+  },
+  {
+   "count": 1,
+   "line": 121,
+   "relation": "calls",
+   "source": "graphify.query._grouped",
+   "target": "graphify.query.node_line"
+  },
+  {
+   "count": 1,
+   "line": 127,
+   "relation": "contains",
+   "source": "graphify.query",
+   "target": "graphify.query.explain"
+  },
+  {
+   "count": 1,
+   "line": 127,
+   "relation": "references",
+   "source": "graphify.query.explain",
+   "target": "graphify.graph.Graph"
+  },
+  {
+   "count": 1,
+   "line": 128,
+   "relation": "contains",
+   "source": "graphify.extract",
+   "target": "graphify.extract._clip"
+  },
+  {
+   "count": 1,
+   "line": 129,
+   "relation": "calls",
+   "source": "graphify.query.explain",
+   "target": "graphify.query.node_line"
+  },
+  {
+   "count": 1,
+   "line": 132,
+   "relation": "contains",
+   "source": "graphify.extract",
+   "target": "graphify.extract._first_line"
+  },
+  {
+   "count": 1,
+   "line": 133,
+   "relation": "calls",
+   "source": "graphify.extract._first_line",
+   "target": "graphify.extract._clip"
+  },
+  {
+   "count": 1,
+   "line": 134,
+   "relation": "calls",
+   "source": "graphify.query.explain",
+   "target": "graphify.query._grouped"
+  },
+  {
+   "count": 1,
+   "line": 136,
+   "relation": "contains",
+   "source": "graphify.extract",
+   "target": "graphify.extract._target_names"
+  },
+  {
+   "count": 1,
+   "line": 14,
+   "relation": "contains",
+   "source": "graphify.cli",
+   "target": "graphify.cli._load"
+  },
+  {
+   "count": 1,
+   "line": 143,
+   "relation": "contains",
+   "source": "graphify.query",
+   "target": "graphify.query.tree"
+  },
+  {
+   "count": 1,
+   "line": 143,
+   "relation": "references",
+   "source": "graphify.query.tree",
+   "target": "graphify.graph.Graph"
+  },
+  {
+   "count": 1,
+   "line": 146,
+   "relation": "calls",
+   "source": "graphify.query.tree",
+   "target": "graphify.query.node_line"
+  },
+  {
+   "count": 1,
+   "line": 146,
+   "relation": "contains",
+   "source": "graphify.extract",
+   "target": "graphify.extract._FileParser"
+  },
+  {
+   "count": 1,
+   "line": 147,
+   "relation": "contains",
+   "source": "graphify.extract._FileParser",
+   "target": "graphify.extract._FileParser.__init__"
+  },
+  {
+   "count": 1,
+   "line": 149,
+   "relation": "contains",
+   "source": "graphify.query.tree",
+   "target": "graphify.query.tree.walk"
+  },
+  {
+   "count": 1,
+   "line": 15,
+   "relation": "calls",
+   "source": "graphify.cli._load",
+   "target": "graphify.graph.find_graph"
+  },
+  {
+   "count": 1,
+   "line": 150,
+   "relation": "calls",
+   "source": "graphify.extract._FileParser.__init__",
+   "target": "graphify.extract.Scope"
+  },
+  {
+   "count": 1,
+   "line": 150,
+   "relation": "calls",
+   "source": "graphify.extract._FileParser.__init__",
+   "target": "graphify.extract._FileParser._add"
+  },
+  {
+   "count": 1,
+   "line": 152,
+   "relation": "calls",
+   "source": "graphify.extract._FileParser.__init__",
+   "target": "graphify.extract._first_line"
+  },
+  {
+   "count": 1,
+   "line": 155,
+   "relation": "calls",
+   "source": "graphify.extract._FileParser.__init__",
+   "target": "graphify.extract._FileParser.visit_body"
+  },
+  {
+   "count": 1,
+   "line": 157,
+   "relation": "contains",
+   "source": "graphify.extract._FileParser",
+   "target": "graphify.extract._FileParser._add"
+  },
+  {
+   "count": 1,
+   "line": 16,
+   "relation": "contains",
+   "source": "graphify.graph",
+   "target": "graphify.graph.build"
+  },
+  {
+   "count": 1,
+   "line": 161,
+   "relation": "calls",
+   "source": "graphify.query.tree.walk",
+   "target": "graphify.query.node_line"
+  },
+  {
+   "count": 1,
+   "line": 163,
+   "relation": "calls",
+   "source": "graphify.query.tree.walk",
+   "target": "graphify.query.tree.walk"
+  },
+  {
+   "count": 1,
+   "line": 165,
+   "relation": "calls",
+   "source": "graphify.query.tree",
+   "target": "graphify.query.tree.walk"
+  },
+  {
+   "count": 1,
+   "line": 170,
+   "relation": "contains",
+   "source": "graphify.extract._FileParser",
+   "target": "graphify.extract._FileParser.visit_body"
+  },
+  {
+   "count": 1,
+   "line": 170,
+   "relation": "references",
+   "source": "graphify.extract._FileParser.visit_body",
+   "target": "graphify.extract.Scope"
+  },
+  {
+   "count": 1,
+   "line": 172,
+   "relation": "calls",
+   "source": "graphify.extract._FileParser.visit_body",
+   "target": "graphify.extract._FileParser.visit_stmt"
+  },
+  {
+   "count": 1,
+   "line": 173,
+   "relation": "contains",
+   "source": "graphify.query",
+   "target": "graphify.query._bfs"
+  },
+  {
+   "count": 1,
+   "line": 174,
+   "relation": "contains",
+   "source": "graphify.extract._FileParser",
+   "target": "graphify.extract._FileParser.visit_stmt"
+  },
+  {
+   "count": 1,
+   "line": 174,
+   "relation": "references",
+   "source": "graphify.extract._FileParser.visit_stmt",
+   "target": "graphify.extract.Scope"
+  },
+  {
+   "count": 1,
+   "line": 176,
+   "relation": "calls",
+   "source": "graphify.extract._FileParser.visit_stmt",
+   "target": "graphify.extract._FileParser.visit_function"
+  },
+  {
+   "count": 1,
+   "line": 178,
+   "relation": "calls",
+   "source": "graphify.extract._FileParser.visit_stmt",
+   "target": "graphify.extract._FileParser.visit_class"
+  },
+  {
+   "count": 1,
+   "line": 189,
+   "relation": "contains",
+   "source": "graphify.query",
+   "target": "graphify.query.affected"
+  },
+  {
+   "count": 1,
+   "line": 189,
+   "relation": "references",
+   "source": "graphify.query.affected",
+   "target": "graphify.graph.Graph"
+  },
+  {
+   "count": 1,
+   "line": 192,
+   "relation": "contains",
+   "source": "graphify.query.affected",
+   "target": "graphify.query.affected.dependents"
+  },
+  {
+   "count": 1,
+   "line": 198,
+   "relation": "calls",
+   "source": "graphify.query.affected",
+   "target": "graphify.query._bfs"
+  },
+  {
+   "count": 1,
+   "line": 198,
+   "relation": "references",
+   "source": "graphify.query.affected",
+   "target": "graphify.query.affected.dependents"
+  },
+  {
+   "count": 1,
+   "line": 20,
+   "relation": "calls",
+   "source": "graphify.graph.build",
+   "target": "graphify.extract.collect_files"
+  },
+  {
+   "count": 1,
+   "line": 209,
+   "relation": "contains",
+   "source": "graphify.query",
+   "target": "graphify.query.path"
+  },
+  {
+   "count": 1,
+   "line": 209,
+   "relation": "references",
+   "source": "graphify.query.path",
+   "target": "graphify.graph.Graph"
+  },
+  {
+   "count": 1,
+   "line": 21,
+   "relation": "calls",
+   "source": "graphify.graph.build",
+   "target": "graphify.extract.extract"
+  },
+  {
+   "count": 1,
+   "line": 21,
+   "relation": "imports",
+   "source": "graphify.extract",
+   "target": "ext:ast"
+  },
+  {
+   "count": 1,
+   "line": 211,
+   "relation": "contains",
+   "source": "graphify.query.path",
+   "target": "graphify.query.path.steps"
+  },
+  {
+   "count": 1,
+   "line": 217,
+   "relation": "calls",
+   "source": "graphify.query.path",
+   "target": "graphify.query._bfs"
+  },
+  {
+   "count": 1,
+   "line": 217,
+   "relation": "references",
+   "source": "graphify.query.path",
+   "target": "graphify.query.path.steps"
+  },
+  {
+   "count": 1,
+   "line": 22,
+   "relation": "imports",
+   "source": "graphify.extract",
+   "target": "ext:os"
+  },
+  {
+   "count": 1,
+   "line": 223,
+   "relation": "calls",
+   "source": "graphify.extract._FileParser.visit_stmt",
+   "target": "graphify.extract._FileParser.visit_child"
+  },
+  {
+   "count": 1,
+   "line": 225,
+   "relation": "contains",
+   "source": "graphify.extract._FileParser",
+   "target": "graphify.extract._FileParser.visit_child"
+  },
+  {
+   "count": 1,
+   "line": 225,
+   "relation": "references",
+   "source": "graphify.extract._FileParser.visit_child",
+   "target": "graphify.extract.Scope"
+  },
+  {
+   "count": 1,
+   "line": 227,
+   "relation": "calls",
+   "source": "graphify.extract._FileParser.visit_child",
+   "target": "graphify.extract._FileParser.visit_stmt"
+  },
+  {
+   "count": 1,
+   "line": 23,
+   "relation": "imports",
+   "source": "graphify.extract",
+   "target": "ext:sys"
+  },
+  {
+   "count": 1,
+   "line": 231,
+   "relation": "contains",
+   "source": "graphify.query",
+   "target": "graphify.query.outline"
+  },
+  {
+   "count": 1,
+   "line": 231,
+   "relation": "references",
+   "source": "graphify.query.outline",
+   "target": "graphify.graph.Graph"
+  },
+  {
+   "count": 1,
+   "line": 235,
+   "relation": "calls",
+   "source": "graphify.query.outline",
+   "target": "graphify.query.node_line"
+  },
+  {
+   "count": 1,
+   "line": 237,
+   "relation": "calls",
+   "source": "graphify.extract._FileParser.visit_child",
+   "target": "graphify.extract._FileParser.visit_pattern"
+  },
+  {
+   "count": 1,
+   "line": 24,
+   "relation": "imports",
+   "source": "graphify.extract",
+   "target": "ext:warnings"
+  },
+  {
+   "count": 1,
+   "line": 242,
+   "relation": "contains",
+   "source": "graphify.extract._FileParser",
+   "target": "graphify.extract._FileParser.visit_pattern"
+  },
+  {
+   "count": 1,
+   "line": 242,
+   "relation": "references",
+   "source": "graphify.extract._FileParser.visit_pattern",
+   "target": "graphify.extract.Scope"
+  },
+  {
+   "count": 1,
+   "line": 25,
+   "relation": "calls",
+   "source": "graphify.graph.build",
+   "target": "graphify.graph._fingerprint"
+  },
+  {
+   "count": 1,
+   "line": 25,
+   "relation": "imports",
+   "source": "graphify.extract",
+   "target": "ext:collections"
+  },
+  {
+   "count": 1,
+   "line": 257,
+   "relation": "contains",
+   "source": "graphify.extract._FileParser",
+   "target": "graphify.extract._FileParser.bind"
+  },
+  {
+   "count": 1,
+   "line": 257,
+   "relation": "references",
+   "source": "graphify.extract._FileParser.bind",
+   "target": "graphify.extract.Scope"
+  },
+  {
+   "count": 1,
+   "line": 26,
+   "relation": "contains",
+   "source": "graphify.query",
+   "target": "graphify.query._where"
+  },
+  {
+   "count": 1,
+   "line": 27,
+   "relation": "imports",
+   "source": "graphify.extract",
+   "target": "ext:pathlib"
+  },
+  {
+   "count": 1,
+   "line": 282,
+   "relation": "calls",
+   "source": "graphify.extract._FileParser.bind",
+   "target": "graphify.extract._target_names"
+  },
+  {
+   "count": 1,
+   "line": 287,
+   "relation": "contains",
+   "source": "graphify.extract._FileParser",
+   "target": "graphify.extract._FileParser._decorators"
+  },
+  {
+   "count": 1,
+   "line": 291,
+   "relation": "calls",
+   "source": "graphify.extract._FileParser._decorators",
+   "target": "graphify.extract.expr_parts"
+  },
+  {
+   "count": 1,
+   "line": 297,
+   "relation": "calls",
+   "source": "graphify.extract._FileParser._decorators",
+   "target": "graphify.extract._FileParser.walk_expr"
+  },
+  {
+   "count": 1,
+   "line": 3,
+   "relation": "calls",
+   "source": "graphify.__main__",
+   "target": "graphify.cli.main"
+  },
+  {
+   "count": 1,
+   "line": 300,
+   "relation": "contains",
+   "source": "graphify.extract._FileParser",
+   "target": "graphify.extract._FileParser.visit_function"
+  },
+  {
+   "count": 1,
+   "line": 307,
+   "relation": "calls",
+   "source": "graphify.extract._FileParser.visit_function",
+   "target": "graphify.extract.Scope"
+  },
+  {
+   "count": 1,
+   "line": 307,
+   "relation": "calls",
+   "source": "graphify.extract._FileParser.visit_function",
+   "target": "graphify.extract._FileParser._add"
+  },
+  {
+   "count": 1,
+   "line": 31,
+   "relation": "calls",
+   "source": "graphify.cli._load",
+   "target": "graphify.graph.stale_files"
+  },
+  {
+   "count": 1,
+   "line": 310,
+   "relation": "calls",
+   "source": "graphify.extract._FileParser.visit_function",
+   "target": "graphify.extract._clip"
+  },
+  {
+   "count": 1,
+   "line": 310,
+   "relation": "calls",
+   "source": "graphify.extract._FileParser.visit_function",
+   "target": "graphify.extract._first_line"
+  },
+  {
+   "count": 1,
+   "line": 314,
+   "relation": "calls",
+   "source": "graphify.extract._FileParser.visit_function",
+   "target": "graphify.extract._FileParser._decorators"
+  },
+  {
+   "count": 1,
+   "line": 33,
+   "relation": "calls",
+   "source": "graphify.cli._load",
+   "target": "graphify.graph.build"
+  },
+  {
+   "count": 1,
+   "line": 333,
+   "relation": "calls",
+   "source": "graphify.extract._FileParser.visit_function",
+   "target": "graphify.extract._FileParser.visit_body"
+  },
+  {
+   "count": 1,
+   "line": 335,
+   "relation": "contains",
+   "source": "graphify.extract._FileParser",
+   "target": "graphify.extract._FileParser.visit_class"
+  },
+  {
+   "count": 1,
+   "line": 337,
+   "relation": "calls",
+   "source": "graphify.extract._FileParser.visit_class",
+   "target": "graphify.extract.expr_parts"
+  },
+  {
+   "count": 1,
+   "line": 339,
+   "relation": "calls",
+   "source": "graphify.extract._FileParser.visit_class",
+   "target": "graphify.extract.Scope"
+  },
+  {
+   "count": 1,
+   "line": 339,
+   "relation": "calls",
+   "source": "graphify.extract._FileParser.visit_class",
+   "target": "graphify.extract._FileParser._add"
+  },
+  {
+   "count": 1,
+   "line": 34,
+   "relation": "calls",
+   "source": "graphify.cli._load",
+   "target": "graphify.graph.Graph"
+  },
+  {
+   "count": 1,
+   "line": 342,
+   "relation": "calls",
+   "source": "graphify.extract._FileParser.visit_class",
+   "target": "graphify.extract._clip"
+  },
+  {
+   "count": 1,
+   "line": 342,
+   "relation": "calls",
+   "source": "graphify.extract._FileParser.visit_class",
+   "target": "graphify.extract._first_line"
+  },
+  {
+   "count": 1,
+   "line": 345,
+   "relation": "calls",
+   "source": "graphify.extract._FileParser.visit_class",
+   "target": "graphify.extract._FileParser._decorators"
+  },
+  {
+   "count": 1,
+   "line": 346,
+   "relation": "calls",
+   "source": "graphify.extract._FileParser.visit_class",
+   "target": "graphify.extract._FileParser.visit_body"
+  },
+  {
+   "count": 1,
+   "line": 35,
+   "relation": "contains",
+   "source": "graphify.graph",
+   "target": "graphify.graph._fingerprint"
+  },
+  {
+   "count": 1,
+   "line": 35,
+   "relation": "contains",
+   "source": "graphify.query",
+   "target": "graphify.query.node_line"
+  },
+  {
+   "count": 1,
+   "line": 35,
+   "relation": "references",
+   "source": "graphify.query.node_line",
+   "target": "graphify.graph.Graph"
+  },
+  {
+   "count": 1,
+   "line": 350,
+   "relation": "contains",
+   "source": "graphify.extract._FileParser",
+   "target": "graphify.extract._FileParser.walk_expr"
+  },
+  {
+   "count": 1,
+   "line": 350,
+   "relation": "references",
+   "source": "graphify.extract._FileParser.walk_expr",
+   "target": "graphify.extract.Scope"
+  },
+  {
+   "count": 1,
+   "line": 37,
+   "relation": "calls",
+   "source": "graphify.query.node_line",
+   "target": "graphify.query._where"
+  },
+  {
+   "count": 1,
+   "line": 37,
+   "relation": "contains",
+   "source": "graphify.cli",
+   "target": "graphify.cli._one"
+  },
+  {
+   "count": 1,
+   "line": 37,
+   "relation": "references",
+   "source": "graphify.cli._one",
+   "target": "graphify.graph.Graph"
+  },
+  {
+   "count": 1,
+   "line": 373,
+   "relation": "calls",
+   "source": "graphify.extract._FileParser.walk_expr",
+   "target": "graphify.extract._target_names"
+  },
+  {
+   "count": 1,
+   "line": 382,
+   "relation": "calls",
+   "source": "graphify.extract._FileParser.walk_expr",
+   "target": "graphify.extract._FileParser.bind"
+  },
+  {
+   "count": 1,
+   "line": 386,
+   "relation": "contains",
+   "source": "graphify.extract",
+   "target": "graphify.extract._chain_inner"
+  },
+  {
+   "count": 1,
+   "line": 39,
+   "relation": "calls",
+   "source": "graphify.cli._one",
+   "target": "graphify.graph.Graph.resolve"
+  },
+  {
+   "count": 1,
+   "line": 39,
+   "relation": "contains",
+   "source": "graphify.extract",
+   "target": "graphify.extract.collect_files"
+  },
+  {
+   "count": 1,
+   "line": 4,
+   "relation": "imports",
+   "source": "graphify.cli",
+   "target": "ext:argparse"
+  },
+  {
+   "count": 1,
+   "line": 4,
+   "relation": "imports",
+   "source": "graphify.graph",
+   "target": "ext:json"
+  },
+  {
+   "count": 1,
+   "line": 4,
+   "relation": "imports",
+   "source": "graphify.query",
+   "target": "ext:math"
+  },
+  {
+   "count": 1,
+   "line": 401,
+   "relation": "contains",
+   "source": "graphify.extract",
+   "target": "graphify.extract._ModuleIndex"
+  },
+  {
+   "count": 1,
+   "line": 406,
+   "relation": "contains",
+   "source": "graphify.extract._ModuleIndex",
+   "target": "graphify.extract._ModuleIndex.add"
+  },
+  {
+   "count": 1,
+   "line": 41,
+   "relation": "calls",
+   "source": "graphify.cli._one",
+   "target": "graphify.query.search_scores"
+  },
+  {
+   "count": 1,
+   "line": 41,
+   "relation": "contains",
+   "source": "graphify.query",
+   "target": "graphify.query._ident_tokens"
+  },
+  {
+   "count": 1,
+   "line": 413,
+   "relation": "contains",
+   "source": "graphify.extract",
+   "target": "graphify.extract._module_names"
+  },
+  {
+   "count": 1,
+   "line": 43,
+   "relation": "calls",
+   "source": "graphify.extract.collect_files",
+   "target": "graphify.extract._skip_dir"
+  },
+  {
+   "count": 1,
+   "line": 435,
+   "relation": "contains",
+   "source": "graphify.extract",
+   "target": "graphify.extract._unique"
+  },
+  {
+   "count": 1,
+   "line": 440,
+   "relation": "contains",
+   "source": "graphify.extract",
+   "target": "graphify.extract._Resolver"
+  },
+  {
+   "count": 1,
+   "line": 441,
+   "relation": "contains",
+   "source": "graphify.extract._Resolver",
+   "target": "graphify.extract._Resolver.__init__"
+  },
+  {
+   "count": 1,
+   "line": 441,
+   "relation": "references",
+   "source": "graphify.extract._Resolver.__init__",
+   "target": "graphify.extract.Scope"
+  },
+  {
+   "count": 1,
+   "line": 441,
+   "relation": "references",
+   "source": "graphify.extract._Resolver.__init__",
+   "target": "graphify.extract._ModuleIndex"
+  },
+  {
+   "count": 1,
+   "line": 447,
+   "relation": "contains",
+   "source": "graphify.extract._Resolver",
+   "target": "graphify.extract._Resolver.module_of"
+  },
+  {
+   "count": 1,
+   "line": 447,
+   "relation": "references",
+   "source": "graphify.extract._Resolver.module_of",
+   "target": "graphify.extract.Scope"
+  },
+  {
+   "count": 1,
+   "line": 45,
+   "relation": "contains",
+   "source": "graphify.graph",
+   "target": "graphify.graph.find_graph"
+  },
+  {
+   "count": 1,
+   "line": 453,
+   "relation": "contains",
+   "source": "graphify.extract._Resolver",
+   "target": "graphify.extract._Resolver.is_module"
+  },
+  {
+   "count": 1,
+   "line": 457,
+   "relation": "contains",
+   "source": "graphify.extract._Resolver",
+   "target": "graphify.extract._Resolver.class_of"
+  },
+  {
+   "count": 1,
+   "line": 46,
+   "relation": "contains",
+   "source": "graphify.query",
+   "target": "graphify.query._terms"
+  },
+  {
+   "count": 1,
+   "line": 461,
+   "relation": "contains",
+   "source": "graphify.extract._Resolver",
+   "target": "graphify.extract._Resolver.instance"
+  },
+  {
+   "count": 1,
+   "line": 462,
+   "relation": "calls",
+   "source": "graphify.extract._Resolver.instance",
+   "target": "graphify.extract._Resolver.class_of"
+  },
+  {
+   "count": 1,
+   "line": 467,
+   "relation": "contains",
+   "source": "graphify.extract._Resolver",
+   "target": "graphify.extract._Resolver.find_module"
+  },
+  {
+   "count": 1,
+   "line": 467,
+   "relation": "references",
+   "source": "graphify.extract._Resolver.find_module",
+   "target": "graphify.extract.Scope"
+  },
+  {
+   "count": 1,
+   "line": 47,
+   "relation": "calls",
+   "source": "graphify.query._terms",
+   "target": "graphify.query._ident_tokens"
+  },
+  {
+   "count": 1,
+   "line": 48,
+   "relation": "contains",
+   "source": "graphify.extract",
+   "target": "graphify.extract._skip_dir"
+  },
+  {
+   "count": 1,
+   "line": 485,
+   "relation": "contains",
+   "source": "graphify.extract._Resolver",
+   "target": "graphify.extract._Resolver.import_target"
+  },
+  {
+   "count": 1,
+   "line": 485,
+   "relation": "references",
+   "source": "graphify.extract._Resolver.import_target",
+   "target": "graphify.extract.Scope"
+  },
+  {
+   "count": 1,
+   "line": 498,
+   "relation": "calls",
+   "source": "graphify.extract._Resolver.import_target",
+   "target": "graphify.extract._Resolver.find_module"
+  },
+  {
+   "count": 1,
+   "line": 5,
+   "relation": "imports",
+   "source": "graphify.cli",
+   "target": "ext:json"
+  },
+  {
+   "count": 1,
+   "line": 5,
+   "relation": "imports",
+   "source": "graphify.graph",
+   "target": "ext:os"
+  },
+  {
+   "count": 1,
+   "line": 5,
+   "relation": "imports",
+   "source": "graphify.query",
+   "target": "ext:re"
+  },
+  {
+   "count": 1,
+   "line": 503,
+   "relation": "contains",
+   "source": "graphify.extract._Resolver",
+   "target": "graphify.extract._Resolver.module_prefix"
+  },
+  {
+   "count": 1,
+   "line": 507,
+   "relation": "calls",
+   "source": "graphify.extract._Resolver.module_prefix",
+   "target": "graphify.extract._Resolver.is_module"
+  },
+  {
+   "count": 1,
+   "line": 511,
+   "relation": "contains",
+   "source": "graphify.extract._Resolver",
+   "target": "graphify.extract._Resolver.resolve_qualname"
+  },
+  {
+   "count": 1,
+   "line": 518,
+   "relation": "calls",
+   "source": "graphify.extract._Resolver.resolve_qualname",
+   "target": "graphify.extract._Resolver.module_prefix"
+  },
+  {
+   "count": 1,
+   "line": 52,
+   "relation": "contains",
+   "source": "graphify.cli",
+   "target": "graphify.cli._build"
+  },
+  {
+   "count": 1,
+   "line": 521,
+   "relation": "calls",
+   "source": "graphify.extract._Resolver.resolve_qualname",
+   "target": "graphify.extract._Resolver.member"
+  },
+  {
+   "count": 1,
+   "line": 525,
+   "relation": "contains",
+   "source": "graphify.extract._Resolver",
+   "target": "graphify.extract._Resolver.star_member"
+  },
+  {
+   "count": 1,
+   "line": 525,
+   "relation": "references",
+   "source": "graphify.extract._Resolver.star_member",
+   "target": "graphify.extract.Scope"
+  },
+  {
+   "count": 1,
+   "line": 528,
+   "relation": "calls",
+   "source": "graphify.extract._Resolver.star_member",
+   "target": "graphify.extract._Resolver.import_target"
+  },
+  {
+   "count": 1,
+   "line": 529,
+   "relation": "calls",
+   "source": "graphify.extract._Resolver.star_member",
+   "target": "graphify.extract._Resolver.resolve_qualname"
+  },
+  {
+   "count": 1,
+   "line": 53,
+   "relation": "calls",
+   "source": "graphify.cli._build",
+   "target": "graphify.graph.build"
+  },
+  {
+   "count": 1,
+   "line": 53,
+   "relation": "contains",
+   "source": "graphify.query",
+   "target": "graphify.query.search_scores"
+  },
+  {
+   "count": 1,
+   "line": 53,
+   "relation": "references",
+   "source": "graphify.query.search_scores",
+   "target": "graphify.graph.Graph"
+  },
+  {
+   "count": 1,
+   "line": 530,
+   "relation": "calls",
+   "source": "graphify.extract._Resolver.star_member",
+   "target": "graphify.extract._Resolver.member"
+  },
+  {
+   "count": 1,
+   "line": 537,
+   "relation": "contains",
+   "source": "graphify.extract._Resolver",
+   "target": "graphify.extract._Resolver.lookup"
+  },
+  {
+   "count": 1,
+   "line": 54,
+   "relation": "calls",
+   "source": "graphify.query.search_scores",
+   "target": "graphify.query._terms"
+  },
+  {
+   "count": 1,
+   "line": 548,
+   "relation": "calls",
+   "source": "graphify.extract._Resolver.lookup",
+   "target": "graphify.extract._Resolver.module_of"
+  },
+  {
+   "count": 1,
+   "line": 55,
+   "relation": "contains",
+   "source": "graphify.graph",
+   "target": "graphify.graph.stale_files"
+  },
+  {
+   "count": 1,
+   "line": 554,
+   "relation": "calls",
+   "source": "graphify.extract._Resolver.lookup",
+   "target": "graphify.extract._Resolver.resolve_bindings"
+  },
+  {
+   "count": 1,
+   "line": 556,
+   "relation": "calls",
+   "source": "graphify.extract._Resolver.lookup",
+   "target": "graphify.extract._Resolver.star_member"
+  },
+  {
+   "count": 1,
+   "line": 560,
+   "relation": "contains",
+   "source": "graphify.extract._Resolver",
+   "target": "graphify.extract._Resolver.resolve_bindings"
+  },
+  {
+   "count": 1,
+   "line": 561,
+   "relation": "calls",
+   "source": "graphify.extract._Resolver.resolve_bindings",
+   "target": "graphify.extract._Resolver.resolve_binding"
+  },
+  {
+   "count": 1,
+   "line": 561,
+   "relation": "calls",
+   "source": "graphify.extract._Resolver.resolve_bindings",
+   "target": "graphify.extract._unique"
+  },
+  {
+   "count": 1,
+   "line": 563,
+   "relation": "contains",
+   "source": "graphify.extract._Resolver",
+   "target": "graphify.extract._Resolver.resolve_binding"
+  },
+  {
+   "count": 1,
+   "line": 571,
+   "relation": "calls",
+   "source": "graphify.extract._Resolver.resolve_binding",
+   "target": "graphify.extract._Resolver.module_of"
+  },
+  {
+   "count": 1,
+   "line": 572,
+   "relation": "calls",
+   "source": "graphify.extract._Resolver.resolve_binding",
+   "target": "graphify.extract._Resolver.import_target"
+  },
+  {
+   "count": 1,
+   "line": 575,
+   "relation": "calls",
+   "source": "graphify.extract._Resolver.resolve_binding",
+   "target": "graphify.extract._Resolver.resolve_qualname"
+  },
+  {
+   "count": 1,
+   "line": 579,
+   "relation": "calls",
+   "source": "graphify.extract._Resolver.resolve_binding",
+   "target": "graphify.extract._Resolver.instance"
+  },
+  {
+   "count": 1,
+   "line": 58,
+   "relation": "calls",
+   "source": "graphify.graph.stale_files",
+   "target": "graphify.extract.collect_files"
+  },
+  {
+   "count": 1,
+   "line": 58,
+   "relation": "calls",
+   "source": "graphify.graph.stale_files",
+   "target": "graphify.graph._fingerprint"
+  },
+  {
+   "count": 1,
+   "line": 58,
+   "relation": "contains",
+   "source": "graphify.extract",
+   "target": "graphify.extract.Scope"
+  },
+  {
+   "count": 1,
+   "line": 582,
+   "relation": "contains",
+   "source": "graphify.extract._Resolver",
+   "target": "graphify.extract._Resolver.resolve_expr"
+  },
+  {
+   "count": 1,
+   "line": 592,
+   "relation": "calls",
+   "source": "graphify.extract._Resolver.resolve_expr",
+   "target": "graphify.extract._Resolver.call_result"
+  },
+  {
+   "count": 1,
+   "line": 592,
+   "relation": "calls",
+   "source": "graphify.extract._Resolver.resolve_expr",
+   "target": "graphify.extract._Resolver.resolve_expr"
+  },
+  {
+   "count": 1,
+   "line": 597,
+   "relation": "calls",
+   "source": "graphify.extract._Resolver.resolve_expr",
+   "target": "graphify.extract._Resolver.lookup"
+  },
+  {
+   "count": 1,
+   "line": 599,
+   "relation": "calls",
+   "source": "graphify.extract._Resolver.resolve_expr",
+   "target": "graphify.extract._Resolver.member"
+  },
+  {
+   "count": 1,
+   "line": 6,
+   "relation": "imports",
+   "source": "graphify.cli",
+   "target": "ext:os"
+  },
+  {
+   "count": 1,
+   "line": 60,
+   "relation": "contains",
+   "source": "graphify.cli",
+   "target": "graphify.cli.main"
+  },
+  {
+   "count": 1,
+   "line": 603,
+   "relation": "contains",
+   "source": "graphify.extract._Resolver",
+   "target": "graphify.extract._Resolver.call_result"
+  },
+  {
+   "count": 1,
+   "line": 606,
+   "relation": "calls",
+   "source": "graphify.extract._Resolver.call_result",
+   "target": "graphify.extract._Resolver.resolve_expr"
+  },
+  {
+   "count": 1,
+   "line": 61,
+   "relation": "calls",
+   "source": "graphify.query.search_scores",
+   "target": "graphify.query._ident_tokens"
+  },
+  {
+   "count": 1,
+   "line": 611,
+   "relation": "contains",
+   "source": "graphify.extract._Resolver",
+   "target": "graphify.extract._Resolver.mro"
+  },
+  {
+   "count": 1,
+   "line": 616,
+   "relation": "calls",
+   "source": "graphify.extract._Resolver.mro",
+   "target": "graphify.extract._Resolver.bases"
+  },
+  {
+   "count": 1,
+   "line": 617,
+   "relation": "calls",
+   "source": "graphify.extract._Resolver.mro",
+   "target": "graphify.extract._Resolver.mro"
+  },
+  {
+   "count": 1,
+   "line": 623,
+   "relation": "contains",
+   "source": "graphify.extract._Resolver",
+   "target": "graphify.extract._Resolver.bases"
+  },
+  {
+   "count": 1,
+   "line": 625,
+   "relation": "calls",
+   "source": "graphify.extract._Resolver.bases",
+   "target": "graphify.extract._Resolver.class_of"
+  },
+  {
+   "count": 1,
+   "line": 625,
+   "relation": "calls",
+   "source": "graphify.extract._Resolver.bases",
+   "target": "graphify.extract._Resolver.resolve_expr"
+  },
+  {
+   "count": 1,
+   "line": 628,
+   "relation": "contains",
+   "source": "graphify.extract._Resolver",
+   "target": "graphify.extract._Resolver.class_member"
+  },
+  {
+   "count": 1,
+   "line": 63,
+   "relation": "contains",
+   "source": "graphify.graph",
+   "target": "graphify.graph.Graph"
+  },
+  {
+   "count": 1,
+   "line": 635,
+   "relation": "calls",
+   "source": "graphify.extract._Resolver.class_member",
+   "target": "graphify.extract._Resolver.resolve_binding"
+  },
+  {
+   "count": 1,
+   "line": 635,
+   "relation": "calls",
+   "source": "graphify.extract._Resolver.class_member",
+   "target": "graphify.extract._unique"
+  },
+  {
+   "count": 1,
+   "line": 638,
+   "relation": "contains",
+   "source": "graphify.extract._Resolver",
+   "target": "graphify.extract._Resolver.member"
+  },
+  {
+   "count": 1,
+   "line": 644,
+   "relation": "calls",
+   "source": "graphify.extract._Resolver.member",
+   "target": "graphify.extract._Resolver.resolve_binding"
+  },
+  {
+   "count": 1,
+   "line": 653,
+   "relation": "calls",
+   "source": "graphify.extract._Resolver.member",
+   "target": "graphify.extract._Resolver.resolve_bindings"
+  },
+  {
+   "count": 1,
+   "line": 654,
+   "relation": "calls",
+   "source": "graphify.extract._Resolver.member",
+   "target": "graphify.extract._Resolver.is_module"
+  },
+  {
+   "count": 1,
+   "line": 656,
+   "relation": "calls",
+   "source": "graphify.extract._Resolver.member",
+   "target": "graphify.extract._Resolver.star_member"
+  },
+  {
+   "count": 1,
+   "line": 66,
+   "relation": "contains",
+   "source": "graphify.graph.Graph",
+   "target": "graphify.graph.Graph.__init__"
+  },
+  {
+   "count": 1,
+   "line": 662,
+   "relation": "contains",
+   "source": "graphify.extract",
+   "target": "graphify.extract.extract"
+  },
+  {
+   "count": 1,
+   "line": 665,
+   "relation": "calls",
+   "source": "graphify.extract.extract",
+   "target": "graphify.extract.collect_files"
+  },
+  {
+   "count": 1,
+   "line": 666,
+   "relation": "references",
+   "source": "graphify.extract.extract",
+   "target": "graphify.extract.Scope"
+  },
+  {
+   "count": 1,
+   "line": 667,
+   "relation": "calls",
+   "source": "graphify.extract.extract",
+   "target": "graphify.extract._ModuleIndex"
+  },
+  {
+   "count": 1,
+   "line": 672,
+   "relation": "calls",
+   "source": "graphify.extract.extract",
+   "target": "graphify.extract._module_names"
+  },
+  {
+   "count": 1,
+   "line": 679,
+   "relation": "calls",
+   "source": "graphify.extract.extract",
+   "target": "graphify.extract._FileParser"
+  },
+  {
+   "count": 1,
+   "line": 690,
+   "relation": "calls",
+   "source": "graphify.extract.extract",
+   "target": "graphify.extract._Resolver"
+  },
+  {
+   "count": 1,
+   "line": 693,
+   "relation": "contains",
+   "source": "graphify.extract.extract",
+   "target": "graphify.extract.extract.add"
+  },
+  {
+   "count": 1,
+   "line": 697,
+   "relation": "contains",
+   "source": "graphify.extract.extract",
+   "target": "graphify.extract.extract.code_target"
+  },
+  {
+   "count": 1,
+   "line": 7,
+   "relation": "imports",
+   "source": "graphify.cli",
+   "target": "ext:sys"
+  },
+  {
+   "count": 1,
+   "line": 7,
+   "relation": "imports",
+   "source": "graphify.graph",
+   "target": "ext:pathlib"
+  },
+  {
+   "count": 1,
+   "line": 714,
+   "relation": "calls",
+   "source": "graphify.extract.extract",
+   "target": "graphify.extract._Resolver.bases"
+  },
+  {
+   "count": 1,
+   "line": 717,
+   "relation": "calls",
+   "source": "graphify.extract.extract",
+   "target": "graphify.extract._Resolver.mro"
+  },
+  {
+   "count": 1,
+   "line": 723,
+   "relation": "calls",
+   "source": "graphify.extract.extract",
+   "target": "graphify.extract._Resolver.import_target"
+  },
+  {
+   "count": 1,
+   "line": 727,
+   "relation": "calls",
+   "source": "graphify.extract.extract",
+   "target": "graphify.extract._Resolver.resolve_qualname"
+  },
+  {
+   "count": 1,
+   "line": 728,
+   "relation": "calls",
+   "source": "graphify.extract.extract",
+   "target": "graphify.extract._Resolver.module_prefix"
+  },
+  {
+   "count": 1,
+   "line": 732,
+   "relation": "calls",
+   "source": "graphify.extract.extract",
+   "target": "graphify.extract._node"
+  },
+  {
+   "count": 1,
+   "line": 738,
+   "relation": "contains",
+   "source": "graphify.extract",
+   "target": "graphify.extract._node"
+  },
+  {
+   "count": 1,
+   "line": 738,
+   "relation": "references",
+   "source": "graphify.extract._node",
+   "target": "graphify.extract.Scope"
+  },
+  {
+   "count": 1,
+   "line": 74,
+   "relation": "calls",
+   "source": "graphify.cli.main",
+   "target": "graphify.query.search"
+  },
+  {
+   "count": 1,
+   "line": 79,
+   "relation": "calls",
+   "source": "graphify.cli.main",
+   "target": "graphify.query.explain"
+  },
+  {
+   "count": 1,
+   "line": 79,
+   "relation": "contains",
+   "source": "graphify.graph.Graph",
+   "target": "graphify.graph.Graph.load"
+  },
+  {
+   "count": 1,
+   "line": 8,
+   "relation": "imports",
+   "source": "graphify.cli",
+   "target": "ext:pathlib"
+  },
+  {
+   "count": 1,
+   "line": 80,
+   "relation": "calls",
+   "source": "graphify.graph.Graph.load",
+   "target": "graphify.graph.Graph"
+  },
+  {
+   "count": 1,
+   "line": 82,
+   "relation": "contains",
+   "source": "graphify.graph.Graph",
+   "target": "graphify.graph.Graph.resolve"
+  },
+  {
+   "count": 1,
+   "line": 85,
+   "relation": "calls",
+   "source": "graphify.cli.main",
+   "target": "graphify.query.tree"
+  },
+  {
+   "count": 1,
+   "line": 86,
+   "relation": "contains",
+   "source": "graphify.extract",
+   "target": "graphify.extract.expr_parts"
+  },
+  {
+   "count": 1,
+   "line": 86,
+   "relation": "contains",
+   "source": "graphify.query",
+   "target": "graphify.query.search"
+  },
+  {
+   "count": 1,
+   "line": 86,
+   "relation": "references",
+   "source": "graphify.query.search",
+   "target": "graphify.graph.Graph"
+  },
+  {
+   "count": 1,
+   "line": 87,
+   "relation": "calls",
+   "source": "graphify.query.search",
+   "target": "graphify.query.search_scores"
+  },
+  {
+   "count": 1,
+   "line": 9,
+   "relation": "imports",
+   "source": "graphify.graph",
+   "target": "graphify.extract.collect_files"
+  },
+  {
+   "count": 1,
+   "line": 9,
+   "relation": "imports",
+   "source": "graphify.graph",
+   "target": "graphify.extract.extract"
+  },
+  {
+   "count": 1,
+   "line": 9,
+   "relation": "imports",
+   "source": "graphify.query",
+   "target": "graphify.graph.Graph"
+  },
+  {
+   "count": 1,
+   "line": 90,
+   "relation": "calls",
+   "source": "graphify.cli.main",
+   "target": "graphify.query.affected"
+  },
+  {
+   "count": 1,
+   "line": 94,
+   "relation": "calls",
+   "source": "graphify.query.search",
+   "target": "graphify.query.node_line"
+  },
+  {
+   "count": 1,
+   "line": 96,
+   "relation": "calls",
+   "source": "graphify.cli.main",
+   "target": "graphify.query.path"
+  },
+  {
+   "count": 2,
+   "line": 118,
+   "relation": "calls",
+   "source": "graphify.extract.annotation_parts",
+   "target": "graphify.extract.expr_parts"
+  },
+  {
+   "count": 2,
+   "line": 140,
+   "relation": "calls",
+   "source": "graphify.extract._target_names",
+   "target": "graphify.extract._target_names"
+  },
+  {
+   "count": 2,
+   "line": 157,
+   "relation": "references",
+   "source": "graphify.extract._FileParser._add",
+   "target": "graphify.extract.Scope"
+  },
+  {
+   "count": 2,
+   "line": 220,
+   "relation": "calls",
+   "source": "graphify.query.path",
+   "target": "graphify.query.node_line"
+  },
+  {
+   "count": 2,
+   "line": 233,
+   "relation": "calls",
+   "source": "graphify.extract._FileParser.visit_child",
+   "target": "graphify.extract._FileParser.visit_body"
+  },
+  {
+   "count": 2,
+   "line": 26,
+   "relation": "imports",
+   "source": "graphify.extract",
+   "target": "ext:dataclasses"
+  },
+  {
+   "count": 2,
+   "line": 260,
+   "relation": "calls",
+   "source": "graphify.extract._FileParser.bind",
+   "target": "graphify.extract.annotation_parts"
+  },
+  {
+   "count": 2,
+   "line": 265,
+   "relation": "calls",
+   "source": "graphify.extract._FileParser.bind",
+   "target": "graphify.extract.expr_parts"
+  },
+  {
+   "count": 2,
+   "line": 287,
+   "relation": "references",
+   "source": "graphify.extract._FileParser._decorators",
+   "target": "graphify.extract.Scope"
+  },
+  {
+   "count": 2,
+   "line": 311,
+   "relation": "calls",
+   "source": "graphify.extract._FileParser.visit_function",
+   "target": "graphify.extract.annotation_parts"
+  },
+  {
+   "count": 2,
+   "line": 355,
+   "relation": "calls",
+   "source": "graphify.extract._FileParser.walk_expr",
+   "target": "graphify.extract.expr_parts"
+  },
+  {
+   "count": 2,
+   "line": 359,
+   "relation": "calls",
+   "source": "graphify.extract._FileParser.walk_expr",
+   "target": "graphify.extract._chain_inner"
+  },
+  {
+   "count": 2,
+   "line": 44,
+   "relation": "calls",
+   "source": "graphify.cli._one",
+   "target": "graphify.query.node_line"
+  },
+  {
+   "count": 2,
+   "line": 577,
+   "relation": "calls",
+   "source": "graphify.extract._Resolver.resolve_binding",
+   "target": "graphify.extract._Resolver.resolve_expr"
+  },
+  {
+   "count": 2,
+   "line": 6,
+   "relation": "imports",
+   "source": "graphify.graph",
+   "target": "ext:collections"
+  },
+  {
+   "count": 2,
+   "line": 606,
+   "relation": "calls",
+   "source": "graphify.extract._Resolver.call_result",
+   "target": "graphify.extract._Resolver.instance"
+  },
+  {
+   "count": 2,
+   "line": 646,
+   "relation": "calls",
+   "source": "graphify.extract._Resolver.member",
+   "target": "graphify.extract._Resolver.class_member"
+  },
+  {
+   "count": 2,
+   "line": 646,
+   "relation": "calls",
+   "source": "graphify.extract._Resolver.member",
+   "target": "graphify.extract._Resolver.mro"
+  },
+  {
+   "count": 2,
+   "line": 687,
+   "relation": "calls",
+   "source": "graphify.extract.extract",
+   "target": "graphify.extract._ModuleIndex.add"
+  },
+  {
+   "count": 2,
+   "line": 705,
+   "relation": "calls",
+   "source": "graphify.extract.extract",
+   "target": "graphify.extract._Resolver.resolve_expr"
+  },
+  {
+   "count": 2,
+   "line": 705,
+   "relation": "calls",
+   "source": "graphify.extract.extract",
+   "target": "graphify.extract.extract.code_target"
+  },
+  {
+   "count": 2,
+   "line": 91,
+   "relation": "calls",
+   "source": "graphify.extract.expr_parts",
+   "target": "graphify.extract.expr_parts"
+  },
+  {
+   "count": 2,
+   "line": 93,
+   "relation": "calls",
+   "source": "graphify.graph.Graph.resolve",
+   "target": "graphify.graph.Graph._file_nodes"
+  },
+  {
+   "count": 3,
+   "line": 109,
+   "relation": "calls",
+   "source": "graphify.extract.annotation_parts",
+   "target": "graphify.extract.annotation_parts"
+  },
+  {
+   "count": 3,
+   "line": 200,
+   "relation": "calls",
+   "source": "graphify.query.affected",
+   "target": "graphify.query.node_line"
+  },
+  {
+   "count": 3,
+   "line": 251,
+   "relation": "calls",
+   "source": "graphify.extract._FileParser.visit_pattern",
+   "target": "graphify.extract._FileParser.walk_expr"
+  },
+  {
+   "count": 3,
+   "line": 328,
+   "relation": "calls",
+   "source": "graphify.extract._FileParser.visit_function",
+   "target": "graphify.extract._FileParser.walk_expr"
+  },
+  {
+   "count": 3,
+   "line": 6,
+   "relation": "imports",
+   "source": "graphify.query",
+   "target": "ext:collections"
+  },
+  {
+   "count": 4,
+   "line": 208,
+   "relation": "calls",
+   "source": "graphify.extract._FileParser.visit_stmt",
+   "target": "graphify.extract._FileParser.bind"
+  },
+  {
+   "count": 4,
+   "line": 229,
+   "relation": "calls",
+   "source": "graphify.extract._FileParser.visit_child",
+   "target": "graphify.extract._FileParser.walk_expr"
+  },
+  {
+   "count": 4,
+   "line": 94,
+   "relation": "calls",
+   "source": "graphify.graph.Graph.resolve",
+   "target": "graphify.graph.Graph._rank"
+  },
+  {
+   "count": 6,
+   "line": 702,
+   "relation": "calls",
+   "source": "graphify.extract.extract",
+   "target": "graphify.extract.extract.add"
+  },
+  {
+   "count": 6,
+   "line": 79,
+   "relation": "calls",
+   "source": "graphify.cli.main",
+   "target": "graphify.cli._one"
+  }
+ ],
+ "errors": [],
+ "nodes": [
+  {
+   "id": "ext:argparse",
+   "kind": "external",
+   "label": "argparse"
+  },
+  {
+   "id": "ext:ast",
+   "kind": "external",
+   "label": "ast"
+  },
+  {
+   "id": "ext:collections",
+   "kind": "external",
+   "label": "collections"
+  },
+  {
+   "id": "ext:dataclasses",
+   "kind": "external",
+   "label": "dataclasses"
+  },
+  {
+   "id": "ext:json",
+   "kind": "external",
+   "label": "json"
+  },
+  {
+   "id": "ext:math",
+   "kind": "external",
+   "label": "math"
+  },
+  {
+   "id": "ext:os",
+   "kind": "external",
+   "label": "os"
+  },
+  {
+   "id": "ext:pathlib",
+   "kind": "external",
+   "label": "pathlib"
+  },
+  {
+   "id": "ext:re",
+   "kind": "external",
+   "label": "re"
+  },
+  {
+   "id": "ext:sys",
+   "kind": "external",
+   "label": "sys"
+  },
+  {
+   "id": "ext:warnings",
+   "kind": "external",
+   "label": "warnings"
+  },
+  {
+   "doc": "graphify (lite): a Python code graph for agents to query instead of grepping.",
+   "end_line": 3,
+   "file": "graphify/__init__.py",
+   "id": "graphify",
+   "kind": "module",
+   "label": "graphify",
+   "line": 1
+  },
+  {
+   "end_line": 3,
+   "file": "graphify/__main__.py",
+   "id": "graphify.__main__",
+   "kind": "module",
+   "label": "__main__",
+   "line": 1
+  },
+  {
+   "doc": "graphify command line: build a Python code graph, then query it.",
+   "end_line": 110,
+   "file": "graphify/cli.py",
+   "id": "graphify.cli",
+   "kind": "module",
+   "label": "cli",
+   "line": 1
+  },
+  {
+   "end_line": 57,
+   "file": "graphify/cli.py",
+   "id": "graphify.cli._build",
+   "kind": "function",
+   "label": "_build",
+   "line": 52,
+   "signature": "def _build(args) -> None"
+  },
+  {
+   "end_line": 34,
+   "file": "graphify/cli.py",
+   "id": "graphify.cli._load",
+   "kind": "function",
+   "label": "_load",
+   "line": 14,
+   "signature": "def _load(args) -> Graph"
+  },
+  {
+   "doc": "The single node `name` refers to (of the given kind, if any), or exit listing the candidates.",
+   "end_line": 49,
+   "file": "graphify/cli.py",
+   "id": "graphify.cli._one",
+   "kind": "function",
+   "label": "_one",
+   "line": 37,
+   "signature": "def _one(g: Graph, name: str, kind: str | None=None) -> str"
+  },
+  {
+   "end_line": 106,
+   "file": "graphify/cli.py",
+   "id": "graphify.cli.main",
+   "kind": "function",
+   "label": "main",
+   "line": 60,
+   "signature": "def main(argv: list[str] | None=None) -> None"
+  },
+  {
+   "doc": "Python source tree -> code graph (nodes + edges). Standard library only.",
+   "end_line": 741,
+   "file": "graphify/extract.py",
+   "id": "graphify.extract",
+   "kind": "module",
+   "label": "extract",
+   "line": 1
+  },
+  {
+   "end_line": 80,
+   "file": "graphify/extract.py",
+   "id": "graphify.extract.Scope",
+   "kind": "class",
+   "label": "Scope",
+   "line": 58,
+   "signature": "class Scope"
+  },
+  {
+   "end_line": 383,
+   "file": "graphify/extract.py",
+   "id": "graphify.extract._FileParser",
+   "kind": "class",
+   "label": "_FileParser",
+   "line": 146,
+   "signature": "class _FileParser"
+  },
+  {
+   "end_line": 155,
+   "file": "graphify/extract.py",
+   "id": "graphify.extract._FileParser.__init__",
+   "kind": "method",
+   "label": "__init__",
+   "line": 147,
+   "signature": "def __init__(self, module_id: str, rel_file: str, tree: ast.Module, is_package: bool)"
+  },
+  {
+   "end_line": 166,
+   "file": "graphify/extract.py",
+   "id": "graphify.extract._FileParser._add",
+   "kind": "method",
+   "label": "_add",
+   "line": 157,
+   "signature": "def _add(self, scope: Scope) -> Scope"
+  },
+  {
+   "end_line": 298,
+   "file": "graphify/extract.py",
+   "id": "graphify.extract._FileParser._decorators",
+   "kind": "method",
+   "label": "_decorators",
+   "line": 287,
+   "signature": "def _decorators(self, node, parent: Scope, scope: Scope) -> list[str]"
+  },
+  {
+   "end_line": 283,
+   "file": "graphify/extract.py",
+   "id": "graphify.extract._FileParser.bind",
+   "kind": "method",
+   "label": "bind",
+   "line": 257,
+   "signature": "def bind(self, target: ast.AST, value: ast.AST | None, scope: Scope, annotated: bool=False) -> None"
+  },
+  {
+   "end_line": 172,
+   "file": "graphify/extract.py",
+   "id": "graphify.extract._FileParser.visit_body",
+   "kind": "method",
+   "label": "visit_body",
+   "line": 170,
+   "signature": "def visit_body(self, stmts: list[ast.stmt], scope: Scope) -> None"
+  },
+  {
+   "end_line": 240,
+   "file": "graphify/extract.py",
+   "id": "graphify.extract._FileParser.visit_child",
+   "kind": "method",
+   "label": "visit_child",
+   "line": 225,
+   "signature": "def visit_child(self, v: ast.AST, scope: Scope) -> None"
+  },
+  {
+   "end_line": 346,
+   "file": "graphify/extract.py",
+   "id": "graphify.extract._FileParser.visit_class",
+   "kind": "method",
+   "label": "visit_class",
+   "line": 335,
+   "signature": "def visit_class(self, node: ast.ClassDef, parent: Scope) -> None"
+  },
+  {
+   "end_line": 333,
+   "file": "graphify/extract.py",
+   "id": "graphify.extract._FileParser.visit_function",
+   "kind": "method",
+   "label": "visit_function",
+   "line": 300,
+   "signature": "def visit_function(self, node: ast.FunctionDef | ast.AsyncFunctionDef, parent: Scope) -> None"
+  },
+  {
+   "doc": "Bind a case pattern's capture names; record the classes and values it names.",
+   "end_line": 255,
+   "file": "graphify/extract.py",
+   "id": "graphify.extract._FileParser.visit_pattern",
+   "kind": "method",
+   "label": "visit_pattern",
+   "line": 242,
+   "signature": "def visit_pattern(self, pattern: ast.pattern, scope: Scope) -> None"
+  },
+  {
+   "end_line": 223,
+   "file": "graphify/extract.py",
+   "id": "graphify.extract._FileParser.visit_stmt",
+   "kind": "method",
+   "label": "visit_stmt",
+   "line": 174,
+   "signature": "def visit_stmt(self, s: ast.stmt, scope: Scope) -> None"
+  },
+  {
+   "end_line": 383,
+   "file": "graphify/extract.py",
+   "id": "graphify.extract._FileParser.walk_expr",
+   "kind": "method",
+   "label": "walk_expr",
+   "line": 350,
+   "signature": "def walk_expr(self, root: ast.AST, scope: Scope, masked: frozenset=frozenset()) -> None"
+  },
+  {
+   "end_line": 410,
+   "file": "graphify/extract.py",
+   "id": "graphify.extract._ModuleIndex",
+   "kind": "class",
+   "label": "_ModuleIndex",
+   "line": 401,
+   "signature": "class _ModuleIndex"
+  },
+  {
+   "end_line": 410,
+   "file": "graphify/extract.py",
+   "id": "graphify.extract._ModuleIndex.add",
+   "kind": "method",
+   "label": "add",
+   "line": 406,
+   "signature": "def add(self, name: str, module_id: str) -> None"
+  },
+  {
+   "end_line": 656,
+   "file": "graphify/extract.py",
+   "id": "graphify.extract._Resolver",
+   "kind": "class",
+   "label": "_Resolver",
+   "line": 440,
+   "signature": "class _Resolver"
+  },
+  {
+   "end_line": 445,
+   "file": "graphify/extract.py",
+   "id": "graphify.extract._Resolver.__init__",
+   "kind": "method",
+   "label": "__init__",
+   "line": 441,
+   "signature": "def __init__(self, scopes: dict[str, Scope], index: _ModuleIndex)"
+  },
+  {
+   "end_line": 626,
+   "file": "graphify/extract.py",
+   "id": "graphify.extract._Resolver.bases",
+   "kind": "method",
+   "label": "bases",
+   "line": 623,
+   "signature": "def bases(self, cls: str) -> list[str]"
+  },
+  {
+   "doc": "Calling a class gives an instance of it; calling a function, its annotated return class.",
+   "end_line": 607,
+   "file": "graphify/extract.py",
+   "id": "graphify.extract._Resolver.call_result",
+   "kind": "method",
+   "label": "call_result",
+   "line": 603,
+   "signature": "def call_result(self, ref: tuple | None, depth: int) -> tuple | None"
+  },
+  {
+   "end_line": 636,
+   "file": "graphify/extract.py",
+   "id": "graphify.extract._Resolver.class_member",
+   "kind": "method",
+   "label": "class_member",
+   "line": 628,
+   "signature": "def class_member(self, classes: list[str], attr: str, depth: int) -> tuple | None"
+  },
+  {
+   "doc": "The class a ref names, if it is a class symbol.",
+   "end_line": 459,
+   "file": "graphify/extract.py",
+   "id": "graphify.extract._Resolver.class_of",
+   "kind": "method",
+   "label": "class_of",
+   "line": 457,
+   "signature": "def class_of(self, ref: tuple | None) -> str | None"
+  },
+  {
+   "end_line": 483,
+   "file": "graphify/extract.py",
+   "id": "graphify.extract._Resolver.find_module",
+   "kind": "method",
+   "label": "find_module",
+   "line": 467,
+   "signature": "def find_module(self, dotted: str, importer: Scope) -> str | None"
+  },
+  {
+   "doc": "Absolute dotted name of an import in module-id space; 'ext:<pkg>' if external.",
+   "end_line": 501,
+   "file": "graphify/extract.py",
+   "id": "graphify.extract._Resolver.import_target",
+   "kind": "method",
+   "label": "import_target",
+   "line": 485,
+   "signature": "def import_target(self, dotted: str, level: int, importer: Scope) -> str | None"
+  },
+  {
+   "end_line": 463,
+   "file": "graphify/extract.py",
+   "id": "graphify.extract._Resolver.instance",
+   "kind": "method",
+   "label": "instance",
+   "line": 461,
+   "signature": "def instance(self, ref: tuple | None) -> tuple | None"
+  },
+  {
+   "end_line": 455,
+   "file": "graphify/extract.py",
+   "id": "graphify.extract._Resolver.is_module",
+   "kind": "method",
+   "label": "is_module",
+   "line": 453,
+   "signature": "def is_module(self, qn: str) -> bool"
+  },
+  {
+   "end_line": 558,
+   "file": "graphify/extract.py",
+   "id": "graphify.extract._Resolver.lookup",
+   "kind": "method",
+   "label": "lookup",
+   "line": 537,
+   "signature": "def lookup(self, name: str, ctx: str, depth: int) -> tuple | None"
+  },
+  {
+   "end_line": 656,
+   "file": "graphify/extract.py",
+   "id": "graphify.extract._Resolver.member",
+   "kind": "method",
+   "label": "member",
+   "line": 638,
+   "signature": "def member(self, ref: tuple, attr: str, depth: int) -> tuple | None"
+  },
+  {
+   "end_line": 451,
+   "file": "graphify/extract.py",
+   "id": "graphify.extract._Resolver.module_of",
+   "kind": "method",
+   "label": "module_of",
+   "line": 447,
+   "signature": "def module_of(self, qn: str) -> Scope"
+  },
+  {
+   "doc": "Longest dotted prefix of q that is a module.",
+   "end_line": 509,
+   "file": "graphify/extract.py",
+   "id": "graphify.extract._Resolver.module_prefix",
+   "kind": "method",
+   "label": "module_prefix",
+   "line": 503,
+   "signature": "def module_prefix(self, q: str) -> str | None"
+  },
+  {
+   "end_line": 621,
+   "file": "graphify/extract.py",
+   "id": "graphify.extract._Resolver.mro",
+   "kind": "method",
+   "label": "mro",
+   "line": 611,
+   "signature": "def mro(self, cls: str) -> list[str]"
+  },
+  {
+   "end_line": 580,
+   "file": "graphify/extract.py",
+   "id": "graphify.extract._Resolver.resolve_binding",
+   "kind": "method",
+   "label": "resolve_binding",
+   "line": 563,
+   "signature": "def resolve_binding(self, kind: str, payload, ctx: str, depth: int) -> tuple | None"
+  },
+  {
+   "end_line": 561,
+   "file": "graphify/extract.py",
+   "id": "graphify.extract._Resolver.resolve_bindings",
+   "kind": "method",
+   "label": "resolve_bindings",
+   "line": 560,
+   "signature": "def resolve_bindings(self, entries: list, ctx: str, depth: int) -> tuple | None"
+  },
+  {
+   "end_line": 601,
+   "file": "graphify/extract.py",
+   "id": "graphify.extract._Resolver.resolve_expr",
+   "kind": "method",
+   "label": "resolve_expr",
+   "line": 582,
+   "signature": "def resolve_expr(self, parts: Parts, ctx: str, depth: int=0) -> tuple | None"
+  },
+  {
+   "end_line": 523,
+   "file": "graphify/extract.py",
+   "id": "graphify.extract._Resolver.resolve_qualname",
+   "kind": "method",
+   "label": "resolve_qualname",
+   "line": 511,
+   "signature": "def resolve_qualname(self, q: str, depth: int=0) -> tuple | None"
+  },
+  {
+   "doc": "name as found through mod's `from X import *` imports.",
+   "end_line": 533,
+   "file": "graphify/extract.py",
+   "id": "graphify.extract._Resolver.star_member",
+   "kind": "method",
+   "label": "star_member",
+   "line": 525,
+   "signature": "def star_member(self, mod: Scope, name: str, depth: int) -> tuple | None"
+  },
+  {
+   "doc": "Calls nested inside a name chain, e.g. `a.b(x)` inside `a.b(x).c`.",
+   "end_line": 394,
+   "file": "graphify/extract.py",
+   "id": "graphify.extract._chain_inner",
+   "kind": "function",
+   "label": "_chain_inner",
+   "line": 386,
+   "signature": "def _chain_inner(e: ast.AST) -> list[ast.AST]"
+  },
+  {
+   "end_line": 129,
+   "file": "graphify/extract.py",
+   "id": "graphify.extract._clip",
+   "kind": "function",
+   "label": "_clip",
+   "line": 128,
+   "signature": "def _clip(text: str, width: int=200) -> str"
+  },
+  {
+   "end_line": 133,
+   "file": "graphify/extract.py",
+   "id": "graphify.extract._first_line",
+   "kind": "function",
+   "label": "_first_line",
+   "line": 132,
+   "signature": "def _first_line(text: str | None) -> str"
+  },
+  {
+   "doc": "(module id, canonical import name, is_package) for a file under root.",
+   "end_line": 429,
+   "file": "graphify/extract.py",
+   "id": "graphify.extract._module_names",
+   "kind": "function",
+   "label": "_module_names",
+   "line": 413,
+   "signature": "def _module_names(root: Path, path: Path) -> tuple[str, str, bool]"
+  },
+  {
+   "end_line": 741,
+   "file": "graphify/extract.py",
+   "id": "graphify.extract._node",
+   "kind": "function",
+   "label": "_node",
+   "line": 738,
+   "signature": "def _node(s: Scope) -> dict"
+  },
+  {
+   "end_line": 54,
+   "file": "graphify/extract.py",
+   "id": "graphify.extract._skip_dir",
+   "kind": "function",
+   "label": "_skip_dir",
+   "line": 48,
+   "signature": "def _skip_dir(d: Path) -> bool"
+  },
+  {
+   "end_line": 143,
+   "file": "graphify/extract.py",
+   "id": "graphify.extract._target_names",
+   "kind": "function",
+   "label": "_target_names",
+   "line": 136,
+   "signature": "def _target_names(t: ast.AST) -> list[str]"
+  },
+  {
+   "doc": "The single result all candidates agree on, or None.",
+   "end_line": 437,
+   "file": "graphify/extract.py",
+   "id": "graphify.extract._unique",
+   "kind": "function",
+   "label": "_unique",
+   "line": 435,
+   "signature": "def _unique(results: set) -> tuple | None"
+  },
+  {
+   "doc": "Class named by a type annotation, unwrapping Optional/Union/X | None/\"X\".",
+   "end_line": 125,
+   "file": "graphify/extract.py",
+   "id": "graphify.extract.annotation_parts",
+   "kind": "function",
+   "label": "annotation_parts",
+   "line": 103,
+   "signature": "def annotation_parts(e: ast.AST | None) -> Parts | None"
+  },
+  {
+   "doc": "Every .py file under root, skipping hidden, virtualenv and build dirs.",
+   "end_line": 45,
+   "file": "graphify/extract.py",
+   "id": "graphify.extract.collect_files",
+   "kind": "function",
+   "label": "collect_files",
+   "line": 39,
+   "signature": "def collect_files(root: Path) -> list[Path]"
+  },
+  {
+   "doc": "`a.b.c` -> (\"a\",\"b\",\"c\"); `f(x).m` -> ((\"call\",(\"f\",)),\"m\"); else None.",
+   "end_line": 100,
+   "file": "graphify/extract.py",
+   "id": "graphify.extract.expr_parts",
+   "kind": "function",
+   "label": "expr_parts",
+   "line": 86,
+   "signature": "def expr_parts(e: ast.AST) -> Parts | None"
+  },
+  {
+   "doc": "Parse every Python file under root and return {\"nodes\": [...], \"edges\": [...], \"errors\": [...]}.",
+   "end_line": 735,
+   "file": "graphify/extract.py",
+   "id": "graphify.extract.extract",
+   "kind": "function",
+   "label": "extract",
+   "line": 662,
+   "signature": "def extract(root: Path, files: list[Path] | None=None) -> dict"
+  },
+  {
+   "end_line": 695,
+   "file": "graphify/extract.py",
+   "id": "graphify.extract.extract.add",
+   "kind": "function",
+   "label": "add",
+   "line": 693,
+   "signature": "def add(src: str, dst: str, rel: str, line: int) -> None"
+  },
+  {
+   "end_line": 698,
+   "file": "graphify/extract.py",
+   "id": "graphify.extract.extract.code_target",
+   "kind": "function",
+   "label": "code_target",
+   "line": 697,
+   "signature": "def code_target(ref: tuple | None) -> str | None"
+  },
+  {
+   "doc": "Build, store and load the code graph (graphify-out/graph.json).",
+   "end_line": 110,
+   "file": "graphify/graph.py",
+   "id": "graphify.graph",
+   "kind": "module",
+   "label": "graph",
+   "line": 1
+  },
+  {
+   "doc": "Read-only view over graph.json with adjacency indexes.",
+   "end_line": 110,
+   "file": "graphify/graph.py",
+   "id": "graphify.graph.Graph",
+   "kind": "class",
+   "label": "Graph",
+   "line": 63,
+   "signature": "class Graph"
+  },
+  {
+   "end_line": 76,
+   "file": "graphify/graph.py",
+   "id": "graphify.graph.Graph.__init__",
+   "kind": "method",
+   "label": "__init__",
+   "line": 66,
+   "signature": "def __init__(self, data: dict)"
+  },
+  {
+   "end_line": 107,
+   "file": "graphify/graph.py",
+   "id": "graphify.graph.Graph._file_nodes",
+   "kind": "method",
+   "label": "_file_nodes",
+   "line": 104,
+   "signature": "def _file_nodes(self, path: str) -> list[str]"
+  },
+  {
+   "end_line": 110,
+   "file": "graphify/graph.py",
+   "id": "graphify.graph.Graph._rank",
+   "kind": "method",
+   "label": "_rank",
+   "line": 109,
+   "signature": "def _rank(self, ids: list[str]) -> list[str]"
+  },
+  {
+   "end_line": 80,
+   "file": "graphify/graph.py",
+   "id": "graphify.graph.Graph.load",
+   "kind": "method",
+   "label": "load",
+   "line": 79,
+   "signature": "def load(cls, path: Path) -> 'Graph'"
+  },
+  {
+   "doc": "Node ids matching a user-supplied name, best tier only.",
+   "end_line": 102,
+   "file": "graphify/graph.py",
+   "id": "graphify.graph.Graph.resolve",
+   "kind": "method",
+   "label": "resolve",
+   "line": 82,
+   "signature": "def resolve(self, name: str) -> list[str]"
+  },
+  {
+   "end_line": 42,
+   "file": "graphify/graph.py",
+   "id": "graphify.graph._fingerprint",
+   "kind": "function",
+   "label": "_fingerprint",
+   "line": 35,
+   "signature": "def _fingerprint(root: Path, files: list[Path]) -> dict[str, int]"
+  },
+  {
+   "doc": "Extract root and write <out_dir or root/graphify-out>/graph.json.",
+   "end_line": 32,
+   "file": "graphify/graph.py",
+   "id": "graphify.graph.build",
+   "kind": "function",
+   "label": "build",
+   "line": 16,
+   "signature": "def build(root: Path, out_dir: Path | None=None) -> tuple[Path, dict]"
+  },
+  {
+   "doc": "Nearest graphify-out/graph.json at or above start.",
+   "end_line": 52,
+   "file": "graphify/graph.py",
+   "id": "graphify.graph.find_graph",
+   "kind": "function",
+   "label": "find_graph",
+   "line": 45,
+   "signature": "def find_graph(start: Path) -> Path | None"
+  },
+  {
+   "doc": "Files added, removed or modified since the graph was built.",
+   "end_line": 60,
+   "file": "graphify/graph.py",
+   "id": "graphify.graph.stale_files",
+   "kind": "function",
+   "label": "stale_files",
+   "line": 55,
+   "signature": "def stale_files(graph_path: Path, meta: dict) -> list[str]"
+  },
+  {
+   "doc": "Graph queries. Each returns plain text sized for an agent's context window.",
+   "end_line": 247,
+   "file": "graphify/query.py",
+   "id": "graphify.query",
+   "kind": "module",
+   "label": "query",
+   "line": 1
+  },
+  {
+   "doc": "Breadth-first walk from start: {node: (distance, parent, edge, arrow)}.",
+   "end_line": 186,
+   "file": "graphify/query.py",
+   "id": "graphify.query._bfs",
+   "kind": "function",
+   "label": "_bfs",
+   "line": 173,
+   "signature": "def _bfs(start: str, neighbours: Callable[[str], Iterable[tuple[str, dict, str]]], depth: float=math.inf, goal: str | None=None) -> dict[str, tuple[int, str, dict, str]]"
+  },
+  {
+   "end_line": 124,
+   "file": "graphify/query.py",
+   "id": "graphify.query._grouped",
+   "kind": "function",
+   "label": "_grouped",
+   "line": 101,
+   "signature": "def _grouped(g: Graph, nid: str, limit: int) -> list[str]"
+  },
+  {
+   "end_line": 43,
+   "file": "graphify/query.py",
+   "id": "graphify.query._ident_tokens",
+   "kind": "function",
+   "label": "_ident_tokens",
+   "line": 41,
+   "signature": "def _ident_tokens(text: str) -> list[str]"
+  },
+  {
+   "end_line": 47,
+   "file": "graphify/query.py",
+   "id": "graphify.query._terms",
+   "kind": "function",
+   "label": "_terms",
+   "line": 46,
+   "signature": "def _terms(text: str) -> list[str]"
+  },
+  {
+   "end_line": 32,
+   "file": "graphify/query.py",
+   "id": "graphify.query._where",
+   "kind": "function",
+   "label": "_where",
+   "line": 26,
+   "signature": "def _where(n: dict) -> str"
+  },
+  {
+   "doc": "Everything that may break if nid changes: transitive callers, importers,",
+   "end_line": 206,
+   "file": "graphify/query.py",
+   "id": "graphify.query.affected",
+   "kind": "function",
+   "label": "affected",
+   "line": 189,
+   "signature": "def affected(g: Graph, nid: str, depth: int=3, limit: int=300) -> str"
+  },
+  {
+   "end_line": 196,
+   "file": "graphify/query.py",
+   "id": "graphify.query.affected.dependents",
+   "kind": "function",
+   "label": "dependents",
+   "line": 192,
+   "signature": "def dependents(cur: str) -> list[tuple[str, dict, str]]"
+  },
+  {
+   "end_line": 135,
+   "file": "graphify/query.py",
+   "id": "graphify.query.explain",
+   "kind": "function",
+   "label": "explain",
+   "line": 127,
+   "signature": "def explain(g: Graph, nid: str, limit: int=25) -> str"
+  },
+  {
+   "end_line": 38,
+   "file": "graphify/query.py",
+   "id": "graphify.query.node_line",
+   "kind": "function",
+   "label": "node_line",
+   "line": 35,
+   "signature": "def node_line(g: Graph, nid: str) -> str"
+  },
+  {
+   "end_line": 247,
+   "file": "graphify/query.py",
+   "id": "graphify.query.outline",
+   "kind": "function",
+   "label": "outline",
+   "line": 231,
+   "signature": "def outline(g: Graph, module_id: str) -> str"
+  },
+  {
+   "doc": "Shortest chain of non-`contains` edges from src to dst.",
+   "end_line": 225,
+   "file": "graphify/query.py",
+   "id": "graphify.query.path",
+   "kind": "function",
+   "label": "path",
+   "line": 209,
+   "signature": "def path(g: Graph, src: str, dst: str, directed: bool=False) -> str"
+  },
+  {
+   "end_line": 215,
+   "file": "graphify/query.py",
+   "id": "graphify.query.path.steps",
+   "kind": "function",
+   "label": "steps",
+   "line": 211,
+   "signature": "def steps(cur: str) -> list[tuple[str, dict, str]]"
+  },
+  {
+   "end_line": 95,
+   "file": "graphify/query.py",
+   "id": "graphify.query.search",
+   "kind": "function",
+   "label": "search",
+   "line": 86,
+   "signature": "def search(g: Graph, text: str, limit: int=15) -> str"
+  },
+  {
+   "end_line": 83,
+   "file": "graphify/query.py",
+   "id": "graphify.query.search_scores",
+   "kind": "function",
+   "label": "search_scores",
+   "line": 53,
+   "signature": "def search_scores(g: Graph, text: str) -> list[tuple[float, str]]"
+  },
+  {
+   "doc": "Indented call tree. direction 'out' = callees, 'in' = callers.",
+   "end_line": 170,
+   "file": "graphify/query.py",
+   "id": "graphify.query.tree",
+   "kind": "function",
+   "label": "tree",
+   "line": 143,
+   "signature": "def tree(g: Graph, nid: str, direction: str, rels: tuple[str, ...]=CALL_RELS, depth: int=1, limit: int=200) -> str"
+  },
+  {
+   "end_line": 163,
+   "file": "graphify/query.py",
+   "id": "graphify.query.tree.walk",
+   "kind": "function",
+   "label": "walk",
+   "line": 149,
+   "signature": "def walk(cur: str, d: int, indent: str) -> None"
+  }
+ ]
+}
