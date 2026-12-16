@@ -7,6 +7,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 from graphify.extract import collect_files, extract
+from graphify.vocabulary import EXTERNAL_PREFIX, Kind, Rel
 
 GRAPH_DIR = "graphify-out"
 GRAPH_FILE = "graph.json"
@@ -72,7 +73,7 @@ class Graph:
         for e in data.get("edges", []):
             self.out[e["source"]].append(e)
             self.inn[e["target"]].append(e)
-            if e["relation"] != "contains":
+            if e["relation"] != Rel.CONTAINS:
                 self.degree.update((e["source"], e["target"]))
 
     @classmethod
@@ -88,12 +89,12 @@ class Graph:
         name = name.strip()
         if name in self.nodes:
             return [name]
-        if ":" in name and not name.startswith("ext:"):
+        if ":" in name and not name.startswith(EXTERNAL_PREFIX):
             path, sym = name.rsplit(":", 1)
-            in_file = [n for n in self._file_nodes(path) if self.nodes[n]["kind"] != "module"]
+            in_file = [n for n in self._file_nodes(path) if self.nodes[n]["kind"] != Kind.MODULE]
             return self._rank([n for n in in_file if n.endswith("." + sym) or self.nodes[n]["label"] == sym])
         if name.endswith(".py") or "/" in name:
-            mods = [n for n in self._file_nodes(name) if self.nodes[n]["kind"] == "module"]
+            mods = [n for n in self._file_nodes(name) if self.nodes[n]["kind"] == Kind.MODULE]
             return self._rank(mods)
         suffix = [n for n in self.nodes if n.endswith("." + name)]
         if suffix:
