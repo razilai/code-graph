@@ -122,7 +122,7 @@ def near_misses(g: Graph, text: str) -> list[str]:
             if t in doc:
                 s += 1
         if s:
-            if n["kind"] == Kind.EXTERNAL:
+            if g.is_external(nid):
                 s *= 0.5
             scored.append((s * (1 + 0.15 * math.log1p(g.degree[nid])), nid))
     scored.sort(key=lambda x: (-x[0], x[1]))
