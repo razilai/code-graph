@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "graphify-lite"
+version = "0.1.0"
+description = "Python code graph for AI agents: query callers, callees, paths and impact instead of grepping."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "LICENSE-MIT", "NOTICE"]
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+test = ["pytest>=7"]
+
+[project.scripts]
+graphify = "graphify.cli:main"
+
+[tool.setuptools]
+packages = ["graphify"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

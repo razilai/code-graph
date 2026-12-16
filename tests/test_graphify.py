@@ -1,0 +1,382 @@
+import json
+import textwrap
+from pathlib import Path
+
+import pytest
+
+from graphify import extract as X
+from graphify import query as Q
+from graphify.cli import main
+from graphify.graph import Graph, build, stale_files
+
+FILES = {
+    "pkg/__init__.py": """
+        from .models import User
+        from .service import *
+    """,
+    "pkg/models.py": """
+        class Base:
+            def save(self):
+                self.validate()
+
+            def validate(self):
+                pass
+
+        class User(Base):
+            def validate(self):
+                super().validate()
+    """,
+    "pkg/db.py": """
+        class Database:
+            def query(self, sql):
+                return sql
+    """,
+    "pkg/service.py": """
+        from typing import Optional
+        from .models import User
+        from pkg.db import Database
+        import pkg.db as dbmod
+
+        class Service:
+            def __init__(self, db: Database):
+                self.db = db
+                self.cache = dbmod.Database()
+
+            def get(self) -> User:
+                self.db.query("x")
+                return User()
+
+            def run(self):
+                u = self.get()
+                u.save()
+                helper(self.handle)
+                self.cache.query("y")
+
+            def handle(self):
+                pass
+
+        def helper(cb):
+            cb()
+
+        def make() -> "Service":
+            return Service(None)
+
+        def main():
+            make().run()
+            s: Optional[Service] = None
+            s.handle()
+
+            def inner():
+                return helper(main)
+
+        def shadow():
+            helper = lambda: 1
+            helper()
+            [h() for h in []]
+    """,
+    "src/nspkg/tool.py": """
+        def work():
+            pass
+    """,
+    "pkg/scoping.py": """
+        def deco(f):
+            return f
+
+        def register(name):
+            return deco
+
+        def helper():
+            pass
+
+        def wrap(f):
+            return f
+
+        @deco
+        def decorated():
+            pass
+
+        @register("x")
+        def registered():
+            pass
+
+        def use_global():
+            global helper
+            helper = wrap(helper)
+            helper()
+
+        def outer():
+            def cb():
+                pass
+
+            def inner():
+                nonlocal cb
+                cb = wrap(cb)
+                cb()
+
+        class Point:
+            pass
+
+        def handle(evt):
+            match evt:
+                case Point(x=helper):
+                    helper()
+                case Point():
+                    pass
+                case [*cb]:
+                    cb()
+                case {"k": 1, **deco}:
+                    deco()
+                case register:
+                    register()
+    """,
+    "app.py": """
+        import json
+        import nspkg.tool
+        from pkg import User, helper as h
+
+        nspkg.tool.work()
+        User().save()
+        h(None)
+    """,
+}
+
+
+def write(root: Path, files: dict[str, str]) -> None:
+    for rel, src in files.items():
+        p = root / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(textwrap.dedent(src).lstrip())
+
+
+def make(root: Path, files: dict[str, str]) -> Graph:
+    write(root, files)
+    return Graph(build(root)[1])
+
+
+@pytest.fixture(scope="module")
+def project(tmp_path_factory) -> tuple[Path, Graph]:
+    root = tmp_path_factory.mktemp("proj")
+    return root, make(root, FILES)
+
+
+def has(g: Graph, src: str, rel: str, dst: str) -> bool:
+    return any(e["target"] == dst and e["relation"] == rel for e in g.out[src])
+
+
+@pytest.mark.parametrize("src,rel,dst", [
+    ("pkg.models.Base.save", "calls", "pkg.models.Base.validate"),
+    ("pkg.models.User", "inherits", "pkg.models.Base"),
+    ("pkg.models.User.validate", "overrides", "pkg.models.Base.validate"),
+    ("pkg.models.User.validate", "calls", "pkg.models.Base.validate"),          # super()
+    ("pkg.service.Service.get", "calls", "pkg.db.Database.query"),             # self.db via annotated param
+    ("pkg.service.Service.get", "calls", "pkg.models.User"),
+    ("pkg.service.Service.run", "calls", "pkg.service.Service.get"),
+    ("pkg.service.Service.run", "calls", "pkg.models.Base.save"),              # return annotation + MRO
+    ("pkg.service.Service.run", "calls", "pkg.db.Database.query"),             # self.cache = dbmod.Database()
+    ("pkg.service.Service.run", "references", "pkg.service.Service.handle"),   # callback
+    ("pkg.service.main", "calls", "pkg.service.Service.run"),                  # make() -> "Service"
+    ("pkg.service.main", "calls", "pkg.service.Service.handle"),               # Optional[Service]
+    ("pkg.service.main.inner", "references", "pkg.service.main"),
+    ("pkg.service.main", "contains", "pkg.service.main.inner"),
+    ("app", "calls", "src.nspkg.tool.work"),                                   # namespace package
+    ("app", "calls", "pkg.models.Base.save"),                                  # re-exported class
+    ("app", "calls", "pkg.service.helper"),                                    # via star import in pkg
+    ("app", "imports", "pkg.models.User"),
+    ("app", "imports", "ext:json"),
+    ("pkg.service", "imports", "pkg.db.Database"),
+    ("pkg.scoping.decorated", "decorated_by", "pkg.scoping.deco"),
+    ("pkg.scoping.registered", "decorated_by", "pkg.scoping.register"),
+    ("pkg.scoping.use_global", "calls", "pkg.scoping.helper"),               # global
+    ("pkg.scoping.outer.inner", "calls", "pkg.scoping.outer.cb"),             # nonlocal
+    ("pkg.scoping.handle", "references", "pkg.scoping.Point"),                # match class pattern
+])
+def test_edges(project, src, rel, dst):
+    _, g = project
+    assert has(g, src, rel, dst), Q.explain(g, src)
+
+
+@pytest.mark.parametrize("src,rel,dst", [
+    ("pkg.scoping.handle", "calls", "pkg.scoping.helper"),     # captured by `Point(x=helper)`
+    ("pkg.scoping.handle", "calls", "pkg.scoping.deco"),       # captured by `**deco`
+    ("pkg.scoping.handle", "calls", "pkg.scoping.register"),   # captured by `case register`
+])
+def test_no_edge(project, src, rel, dst):
+    _, g = project
+    assert not has(g, src, rel, dst), Q.explain(g, src)
+
+
+def test_shadowed_names_do_not_resolve(project):
+    _, g = project
+    assert not any(e["relation"] == "calls" for e in g.out["pkg.service.shadow"])
+
+
+def test_import_of_missing_submodule_does_not_recurse(tmp_path):
+    # `from . import missing` with no pkg/missing.py used to loop between import and member lookup
+    (tmp_path / "pkg").mkdir()
+    (tmp_path / "pkg" / "__init__.py").write_text("from . import missing\n")
+    (tmp_path / "app.py").write_text("from pkg import missing\nmissing()\n")
+    _, data = build(tmp_path)
+    assert not any(e["relation"] == "calls" for e in data["edges"])
+
+
+def test_resolve_names(project):
+    _, g = project
+    assert g.resolve("Service.run") == ["pkg.service.Service.run"]
+    assert g.resolve("pkg/service.py") == ["pkg.service"]
+    assert g.resolve("service.py:helper") == ["pkg.service.helper"]
+    assert set(g.resolve("validate")) == {"pkg.models.Base.validate", "pkg.models.User.validate"}
+
+
+def test_queries_render(project):
+    _, g = project
+    assert "pkg.service.Service.run" in Q.tree(g, "pkg.models.Base.save", "in", depth=2)
+    assert "pkg.service.main" in Q.affected(g, "pkg.service.Service.get")
+    assert "hops" in Q.path(g, "app", "pkg.db.Database.query")
+    assert Q.path(g, "app", "app").startswith("0 hops")
+    assert "def get(self) -> User" in Q.outline(g, "pkg.service")
+    assert Q.search(g, "database").splitlines()[0].startswith("[class] pkg.db.Database")
+
+
+def test_cli_and_auto_refresh(project, capsys, monkeypatch):
+    root, _ = project
+    monkeypatch.chdir(root)
+    main(["callers", "Database.query"])
+    assert "Service.get" in capsys.readouterr().out
+
+    (root / "pkg" / "extra.py").write_text("from pkg.db import Database\n\ndef q():\n    Database().query('z')\n")
+    assert stale_files(root / "graphify-out" / "graph.json", Graph.load(root / "graphify-out" / "graph.json").meta)
+    main(["callers", "Database.query"])
+    assert "pkg.extra.q" in capsys.readouterr().out
+
+
+def test_old_graph_format_is_not_overwritten(tmp_path, monkeypatch):
+    out = tmp_path / "graphify-out"
+    out.mkdir()
+    write(tmp_path, {"m.py": "def f():\n    pass\n"})
+    monkeypatch.chdir(tmp_path)
+    for data in ({"nodes": [], "edges": []}, {"nodes": [], "links": [], "graph": {}}):
+        text = json.dumps(data)
+        (out / "graph.json").write_text(text)
+        with pytest.raises(SystemExit) as exc:
+            main(["search", "f"])
+        assert "graphify build" in str(exc.value)
+        assert (out / "graph.json").read_text() == text
+
+
+def test_old_schema_is_rebuilt(tmp_path, monkeypatch, capsys):
+    write(tmp_path, {"m.py": "def f():\n    pass\n"})
+    path, data = build(tmp_path)
+    data["meta"]["schema"] = 0
+    path.write_text(json.dumps(data))
+    monkeypatch.chdir(tmp_path)
+    main(["search", "f"])
+    assert "m.f" in capsys.readouterr().out
+    with pytest.raises(SystemExit):
+        path.write_text(json.dumps(data))
+        main(["--no-refresh", "search", "f"])
+
+
+def test_update_alias_builds(tmp_path):
+    write(tmp_path, {"m.py": "def f():\n    pass\n"})
+    main(["update", str(tmp_path)])
+    assert (tmp_path / "graphify-out" / "graph.json").is_file()
+
+
+def test_unparsable_file_is_skipped(tmp_path, monkeypatch):
+    real = X.ast.parse
+
+    def parse(source, filename="<unknown>", *args, **kwargs):
+        if filename == "gen.py":
+            raise RecursionError("maximum recursion depth exceeded")
+        return real(source, filename, *args, **kwargs)
+
+    monkeypatch.setattr(X.ast, "parse", parse)
+    write(tmp_path, {"gen.py": "x = 1\n", "ok.py": "def f():\n    pass\n"})
+    _, data = build(tmp_path)
+    assert any(e.startswith("gen.py:") for e in data["errors"])
+    assert "ok.f" in {n["id"] for n in data["nodes"]}
+
+
+@pytest.mark.parametrize("importer", ["x.py", "z.py"])   # sorts before / after y.py
+def test_resolution_does_not_depend_on_file_order(tmp_path, importer):
+    aliases = "\n".join(f"a{i} = a{i - 1}" for i in range(1, 16))
+    g = make(tmp_path, {
+        "y.py": f"class Foo:\n    def go(self):\n        pass\n\na0 = Foo()\n{aliases}\n\n"
+                "def g():\n    a6.go()\n",
+        importer: "from y import a15\n\ndef h():\n    a15.go()\n",
+    })
+    assert has(g, "y.g", "calls", "y.Foo.go"), Q.explain(g, "y.g")
+
+
+def test_relative_import_beyond_top_package(tmp_path):
+    g = make(tmp_path, {
+        "a/__init__.py": "",
+        "a/b/__init__.py": "",
+        "a/b/c.py": "from .... import x\nfrom .. import b\n",
+    })
+    assert not has(g, "a.b.c", "imports", "a")
+    assert has(g, "a.b.c", "imports", "a.b")
+
+
+def test_class_and_function_with_same_name_stay_apart(tmp_path):
+    g = make(tmp_path, {"m.py": """
+        from typing import TYPE_CHECKING
+
+        if TYPE_CHECKING:
+            class Foo:
+                pass
+        else:
+            def Foo(x):
+                def inner():
+                    pass
+    """})
+    assert g.nodes["m.Foo"]["kind"] == "class"
+    assert g.nodes["m.Foo@7"]["kind"] == "function"
+    assert "m.Foo@7.inner" in g.nodes
+    assert "m.Foo.inner" not in g.nodes
+
+
+def test_import_prefers_importers_sys_path_root(tmp_path):
+    use = "import helpers\n\ndef g():\n    helpers.f()\n"
+    g = make(tmp_path, {
+        "src1/helpers.py": "def f():\n    pass\n",
+        "src2/helpers.py": "def f():\n    pass\n",
+        "src1/pkg/__init__.py": use,
+        "src1/pkg/mod.py": use,
+    })
+    for src in ("src1.pkg.g", "src1.pkg.mod.g"):
+        assert has(g, src, "calls", "src1.helpers.f"), Q.explain(g, src)
+        assert not has(g, src, "calls", "src2.helpers.f")
+
+
+def test_skipped_dirs(tmp_path):
+    write(tmp_path, {
+        "myapp/__init__.py": "",
+        "myapp/build/__init__.py": "def compile():\n    pass\n",
+        "build/lib/x.py": "",
+        "venv/pyvenv.cfg": "",
+        "venv/lib/y.py": "",
+        "myenv/pyvenv.cfg": "",
+        "myenv/z.py": "",
+    })
+    files = {p.relative_to(tmp_path).as_posix() for p in X.collect_files(tmp_path)}
+    assert files == {"myapp/__init__.py", "myapp/build/__init__.py"}
+
+
+def test_local_file_does_not_shadow_stdlib(tmp_path):
+    g = make(tmp_path, {
+        "compat/os/path.py": "def join():\n    pass\n",
+        "app.py": "import os.path\n\nos.path.join()\n",
+    })
+    assert has(g, "app", "imports", "ext:os")
+    assert not has(g, "app", "calls", "compat.os.path.join")
+
+
+def test_star_import_of_itself(tmp_path):
+    g = make(tmp_path, {
+        "pkg/__init__.py": "from pkg import *\nfrom .sub import *\n",
+        "pkg/sub.py": "def f():\n    pass\n",
+        "app.py": "from pkg import f, missing\n\nf()\nmissing()\n",
+    })
+    assert has(g, "app", "calls", "pkg.sub.f")
+    assert not any("missing" in e["target"] for e in g.out["app"])
