@@ -4,15 +4,19 @@ from __future__ import annotations
 import json
 import os
 from collections import Counter, defaultdict
+from collections.abc import Collection
 from pathlib import Path
 from typing import Callable
 
 from graphify.extract import collect_files, extract
-from graphify.vocabulary import EXTERNAL_PREFIX, Kind, Rel
+from graphify.vocabulary import Kind, Rel
 
 GRAPH_DIR = "graphify-out"
 GRAPH_FILE = "graph.json"
 SCHEMA = 1
+
+OUT = "out"   # edge direction: from the node
+IN = "in"     # edge direction: into the node
 
 
 def build(root: Path, out_dir: Path | None = None, *, graph_file: Path | None = None) -> tuple[Path, dict]:
@@ -119,46 +123,39 @@ def open_graph(graph_file: Path | None = None, *, refresh: bool = True,
 
 
 class Graph:
-    """Read-only view over graph.json with adjacency indexes."""
+    """Read-only view over graph.json that answers questions about nodes and their edges.
+
+    Node and edge records are graph.json's plain dicts.
+    """
 
     def __init__(self, data: dict):
         self.meta = data.get("meta", {})
         self.nodes: dict[str, dict] = {n["id"]: n for n in data["nodes"]}
-        self.out: dict[str, list[dict]] = defaultdict(list)
-        self.inn: dict[str, list[dict]] = defaultdict(list)
+        self._out: dict[str, list[dict]] = defaultdict(list)
+        self._in: dict[str, list[dict]] = defaultdict(list)
         self.degree: Counter[str] = Counter()   # edges other than `contains`
         for e in data.get("edges", []):
-            self.out[e["source"]].append(e)
-            self.inn[e["target"]].append(e)
+            self._out[e["source"]].append(e)
+            self._in[e["target"]].append(e)
             if e["relation"] != Rel.CONTAINS:
                 self.degree.update((e["source"], e["target"]))
 
-    def resolve(self, name: str) -> list[str]:
-        """Node ids matching a user-supplied name, best tier only.
+    def edges(self, nid: str, direction: str, rels: Collection[str] | None = None) -> list[tuple[str, dict]]:
+        """(other end, edge) for nid's edges in direction OUT or IN, of the given relations
+        (default all), in graph.json order."""
+        edges, end = (self._out, "target") if direction == OUT else (self._in, "source")
+        return [(e[end], e) for e in edges.get(nid, ()) if rels is None or e["relation"] in rels]
 
-        Accepts an exact id, a dotted suffix (`Graph.resolve`), a bare name,
-        `path/to/file.py` (the module) or `file.py:name`.
-        """
-        name = name.strip()
-        if name in self.nodes:
-            return [name]
-        if ":" in name and not name.startswith(EXTERNAL_PREFIX):
-            path, sym = name.rsplit(":", 1)
-            in_file = [n for n in self._file_nodes(path) if self.nodes[n]["kind"] != Kind.MODULE]
-            return self._rank([n for n in in_file if n.endswith("." + sym) or self.nodes[n]["label"] == sym])
-        if name.endswith(".py") or "/" in name:
-            mods = [n for n in self._file_nodes(name) if self.nodes[n]["kind"] == Kind.MODULE]
-            return self._rank(mods)
-        suffix = [n for n in self.nodes if n.endswith("." + name)]
-        if suffix:
-            return self._rank(suffix)
-        low = name.lower()
-        return self._rank([n for n, d in self.nodes.items() if d["label"].lower() == low])
+    def members(self, module_id: str) -> list[tuple[str, int]]:
+        """(id, nesting depth) of every definition in a module, in source order; depth 1 is top level."""
+        found, todo = [], [(module_id, 0)]
+        while todo:
+            cur, depth = todo.pop()
+            for child, _ in self.edges(cur, OUT, (Rel.CONTAINS,)):
+                found.append((child, depth + 1))
+                todo.append((child, depth + 1))
+        return sorted(found, key=lambda m: self.nodes[m[0]]["line"])
 
-    def _file_nodes(self, path: str) -> list[str]:
-        path = path.removeprefix("./")
-        return [n for n, d in self.nodes.items()
-                if d.get("file") and (d["file"] == path or d["file"].endswith("/" + path))]
-
-    def _rank(self, ids: list[str]) -> list[str]:
-        return sorted(ids, key=lambda n: (-self.degree[n], n))
+    def is_external(self, nid: str) -> bool:
+        """Whether nid is a module outside the project (no file, no definitions, no outgoing edges)."""
+        return self.nodes.get(nid, {}).get("kind") == Kind.EXTERNAL

@@ -9,6 +9,7 @@ from graphify import extract as X
 from graphify import query as Q
 from graphify.cli import main
 from graphify import graph as G
+from graphify import lookup as L
 from graphify.graph import Graph, build
 from graphify.vocabulary import EXTERNAL_PREFIX, KINDS, RELATIONS, Kind, Rel
 
@@ -173,7 +174,7 @@ def project(tmp_path_factory) -> tuple[Path, Graph]:
 
 
 def has(g: Graph, src: str, rel: str, dst: str) -> bool:
-    return any(e["target"] == dst and e["relation"] == rel for e in g.out[src])
+    return any(t == dst for t, _ in g.edges(src, G.OUT, (rel,)))
 
 
 def _snapshot(data: dict) -> str:
@@ -245,16 +246,54 @@ def test_no_edge(project, src, rel, dst):
 def test_graph_speaks_only_the_vocabulary(project):
     # The fixture exercises every relation and node kind, and nothing outside the vocabulary.
     _, g = project
-    assert {e["relation"] for es in g.out.values() for e in es} == set(RELATIONS)
+    assert {e["relation"] for n in g.nodes for _, e in g.edges(n, G.OUT)} == set(RELATIONS)
     assert {n["kind"] for n in g.nodes.values()} == set(KINDS)
     externals = {n for n, d in g.nodes.items() if d["kind"] == Kind.EXTERNAL}
     assert externals and all(n.startswith(EXTERNAL_PREFIX) for n in externals)
     assert not any(n.startswith(EXTERNAL_PREFIX) for n in g.nodes.keys() - externals)
 
 
+# --------------------------------------------------------------------------- Graph questions
+
+
+def test_graph_edges_by_relation_and_direction(project):
+    _, g = project
+    run = "pkg.service.Service.run"
+    assert [o for o, _ in g.edges(run, G.OUT, (Rel.CALLS,))] == [
+        "pkg.service.Service.get", "pkg.models.Base.save", "pkg.service.helper", "pkg.db.Database.query"]
+    assert [o for o, _ in g.edges(run, G.OUT, (Rel.REFERENCES,))] == ["pkg.service.Service.handle"]
+    assert [o for o, _ in g.edges(run, G.IN)] == ["pkg.service.Service", "pkg.service.main"]
+    helper_in = g.edges("pkg.service.helper", G.IN, (Rel.CALLS, Rel.IMPORTS))
+    assert [(o, e["relation"]) for o, e in helper_in] == [
+        ("app", Rel.CALLS), ("app", Rel.IMPORTS), ("pkg.service.Service.run", Rel.CALLS),
+        ("pkg.service.main.inner", Rel.CALLS)]
+    assert all(e["target"] == "pkg.service.helper" for _, e in helper_in)
+    assert g.edges("pkg.service.helper", G.OUT) == []
+    assert g.edges("no.such.node", G.IN) == []
+
+
+def test_graph_module_members(project):
+    _, g = project
+    # Every definition in the module's file, in source order, with its nesting depth (1 = top level).
+    assert g.members("pkg.service") == [
+        ("pkg.service.Service", 1), ("pkg.service.Service.__init__", 2), ("pkg.service.Service.get", 2),
+        ("pkg.service.Service.run", 2), ("pkg.service.Service.handle", 2), ("pkg.service.helper", 1),
+        ("pkg.service.make", 1), ("pkg.service.main", 1), ("pkg.service.main.inner", 2),
+        ("pkg.service.shadow", 1)]
+    assert g.members("pkg") == []                  # __init__.py defines nothing
+    assert g.members("ext:json") == []
+
+
+def test_graph_knows_external_nodes(project):
+    _, g = project
+    assert [n for n in g.nodes if g.is_external(n)] == ["ext:json", "ext:typing"]
+    assert not g.is_external("pkg.service")
+    assert not g.is_external("no.such.node")
+
+
 def test_shadowed_names_do_not_resolve(project):
     _, g = project
-    assert not any(e["relation"] == Rel.CALLS for e in g.out["pkg.service.shadow"])
+    assert not g.edges("pkg.service.shadow", G.OUT, (Rel.CALLS,))
 
 
 def test_import_of_missing_submodule_does_not_recurse(tmp_path):
@@ -266,12 +305,93 @@ def test_import_of_missing_submodule_does_not_recurse(tmp_path):
     assert not any(e["relation"] == Rel.CALLS for e in data["edges"])
 
 
-def test_resolve_names(project):
+# Name lookup: every README name form, one tier at a time (tiers: exact id, `file.py:name`,
+# path/`.py`, dotted suffix, case-insensitive label).
+@pytest.mark.parametrize("name,nid", [
+    ("pkg.service.Service.run", "pkg.service.Service.run"),     # full id
+    (" pkg.db ", "pkg.db"),                                     # surrounding space ignored
+    ("ext:json", "ext:json"),                                   # external id, not `file:name`
+    ("service.py:helper", "pkg.service.helper"),                # file.py:name, by label
+    ("pkg/service.py:Service.run", "pkg.service.Service.run"),  # file.py:name, by dotted suffix
+    ("./pkg/service.py:make", "pkg.service.make"),
+    ("pkg/service.py", "pkg.service"),                          # path to the module
+    ("db.py", "pkg.db"),
+    ("src/nspkg", None),                                        # a path names files, not dirs
+    ("Service.run", "pkg.service.Service.run"),                 # dotted suffix
+    ("Database", "pkg.db.Database"),                            # bare name = suffix
+    ("database", "pkg.db.Database"),                            # case-insensitive label
+    ("APP", "app"),
+])
+def test_lookup_name_forms(project, name, nid):
     _, g = project
-    assert g.resolve("Service.run") == ["pkg.service.Service.run"]
-    assert g.resolve("pkg/service.py") == ["pkg.service"]
-    assert g.resolve("service.py:helper") == ["pkg.service.helper"]
-    assert set(g.resolve("validate")) == {"pkg.models.Base.validate", "pkg.models.User.validate"}
+    if nid is None:
+        with pytest.raises(L.NotFound):
+            L.lookup(g, name)
+    else:
+        assert L.lookup(g, name) == nid
+
+
+def _graph(nodes: dict[str, str], edges: tuple[tuple[str, str, str], ...] = ()) -> Graph:
+    """A hand-made Graph: {id: kind} nodes (label = last id part), (source, relation, target) edges."""
+    return Graph({
+        "nodes": [{"id": n, "kind": k, "label": n.rsplit(".", 1)[-1], "file": n.replace(".", "/") + ".py",
+                   "line": 1} for n, k in nodes.items()],
+        "edges": [{"source": s, "relation": r, "target": t, "line": 1} for s, r, t in edges],
+    })
+
+
+def test_lookup_tier_precedence():
+    g = _graph({"util": Kind.MODULE, "pkg.util": Kind.FUNCTION, "pkg.helpers": Kind.FUNCTION,
+                "pkg.Helpers": Kind.CLASS})
+    assert L.lookup(g, "util") == "util"                # exact id beats the dotted suffix `pkg.util`
+    assert L.lookup(g, "helpers") == "pkg.helpers"      # dotted suffix beats the label of `pkg.Helpers`
+    with pytest.raises(L.Ambiguous) as exc:             # labels count only when no suffix matches
+        L.lookup(g, "HELPERS")
+    assert exc.value.candidates == ["pkg.Helpers", "pkg.helpers"]
+
+
+def test_lookup_ambiguity_ranks_by_degree_then_id():
+    # a.f has two `contains` edges, which don't count; b.f and c.f tie on one edge each.
+    g = _graph({"a": Kind.MODULE, "a.f": Kind.FUNCTION, "a.f.g": Kind.FUNCTION, "b.f": Kind.FUNCTION,
+                "c.f": Kind.FUNCTION, "x": Kind.FUNCTION},
+               (("a", Rel.CONTAINS, "a.f"), ("a.f", Rel.CONTAINS, "a.f.g"), ("x", Rel.CALLS, "c.f"),
+                ("b.f", Rel.REFERENCES, "x")))
+    with pytest.raises(L.Ambiguous) as exc:
+        L.lookup(g, "f")
+    assert (exc.value.name, exc.value.kind, exc.value.candidates) == ("f", None, ["b.f", "c.f", "a.f"])
+
+
+def test_lookup_kind_filter():
+    # outline asks for a module only: a function with the module's name must not hijack it.
+    g = _graph({"pkg.tool": Kind.MODULE, "pkg.cli.tool": Kind.FUNCTION})
+    with pytest.raises(L.Ambiguous):
+        L.lookup(g, "tool")
+    assert L.lookup(g, "tool", Kind.MODULE) == "pkg.tool"
+    assert L.lookup(g, "tool", Kind.FUNCTION) == "pkg.cli.tool"
+    with pytest.raises(L.NotFound) as exc:     # the filter applies within the best tier only
+        L.lookup(g, "pkg.cli.tool", Kind.MODULE)
+    assert exc.value.kind == Kind.MODULE
+
+
+def test_lookup_ambiguity_in_the_project(project):
+    _, g = project
+    with pytest.raises(L.Ambiguous) as exc:
+        L.lookup(g, "validate")
+    assert exc.value.candidates == ["pkg.models.Base.validate", "pkg.models.User.validate"]
+
+
+@pytest.mark.parametrize("name,closest", [
+    ("Service.rnu", ["pkg.service.Service", "pkg.service", "pkg.service.make", "pkg.service.Service.run",
+                     "pkg.service.main", "pkg.service.helper", "pkg.service.Service.get",
+                     "pkg.service.Service.handle"]),    # a typo: the 8 best near misses (of 9+)
+    ("databse query", ["pkg.db.Database.query"]),
+    ("zzzqqq", []),                                    # nothing close at all
+])
+def test_lookup_not_found_lists_closest(project, name, closest):
+    _, g = project
+    with pytest.raises(L.NotFound) as exc:
+        L.lookup(g, name)
+    assert (exc.value.name, exc.value.kind, exc.value.closest) == (name, None, closest)
 
 
 @pytest.fixture(scope="module")
@@ -428,6 +548,30 @@ def test_cli_open_failure_messages(tmp_path, case):
     with pytest.raises(SystemExit) as exc:
         main(["--graph", str(path), "--no-refresh", "search", "f"])
     assert exc.value.code == CLI_OPEN_FAILURES[case].format(path=path)
+
+
+CLI_LOOKUP_FAILURES = {
+    "explain validate": """
+        graphify: 'validate' is ambiguous (2 matches); pass one id:
+          [method] pkg.models.Base.validate  pkg/models.py:5-6
+          [method] pkg.models.User.validate  pkg/models.py:9-10
+    """,
+    "callers databse.query": """
+        graphify: no node named 'databse.query'. Closest:
+          [method] pkg.db.Database.query  pkg/db.py:2-3
+    """,
+    "outline nothere.py": """
+        graphify: no module named 'nothere.py'.
+    """,
+}
+
+
+@pytest.mark.parametrize("command", CLI_LOOKUP_FAILURES)
+def test_cli_lookup_failure_messages(fresh_project, monkeypatch, command):
+    monkeypatch.chdir(fresh_project)
+    with pytest.raises(SystemExit) as exc:
+        main(command.split())
+    assert exc.value.code == textwrap.dedent(CLI_LOOKUP_FAILURES[command]).strip()
 
 
 def test_cli_no_graph_message(tmp_path, monkeypatch):
@@ -669,7 +813,7 @@ def test_star_import_of_itself(tmp_path):
         "app.py": "from pkg import f, missing\n\nf()\nmissing()\n",
     })
     assert has(g, "app", Rel.CALLS, "pkg.sub.f")
-    assert not any("missing" in e["target"] for e in g.out["app"])
+    assert not any("missing" in t for t, _ in g.edges("app", G.OUT))
 
 
 def test_module_id_collision_keeps_path_id_with_real_label(tmp_path):
