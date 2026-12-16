@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Callable
 
 from graphify.extract import collect_files, extract
-from graphify.vocabulary import EXTERNAL_PREFIX, Kind, Rel
+from graphify.vocabulary import Rel
 
 GRAPH_DIR = "graphify-out"
 GRAPH_FILE = "graph.json"
@@ -132,33 +132,3 @@ class Graph:
             self.inn[e["target"]].append(e)
             if e["relation"] != Rel.CONTAINS:
                 self.degree.update((e["source"], e["target"]))
-
-    def resolve(self, name: str) -> list[str]:
-        """Node ids matching a user-supplied name, best tier only.
-
-        Accepts an exact id, a dotted suffix (`Graph.resolve`), a bare name,
-        `path/to/file.py` (the module) or `file.py:name`.
-        """
-        name = name.strip()
-        if name in self.nodes:
-            return [name]
-        if ":" in name and not name.startswith(EXTERNAL_PREFIX):
-            path, sym = name.rsplit(":", 1)
-            in_file = [n for n in self._file_nodes(path) if self.nodes[n]["kind"] != Kind.MODULE]
-            return self._rank([n for n in in_file if n.endswith("." + sym) or self.nodes[n]["label"] == sym])
-        if name.endswith(".py") or "/" in name:
-            mods = [n for n in self._file_nodes(name) if self.nodes[n]["kind"] == Kind.MODULE]
-            return self._rank(mods)
-        suffix = [n for n in self.nodes if n.endswith("." + name)]
-        if suffix:
-            return self._rank(suffix)
-        low = name.lower()
-        return self._rank([n for n, d in self.nodes.items() if d["label"].lower() == low])
-
-    def _file_nodes(self, path: str) -> list[str]:
-        path = path.removeprefix("./")
-        return [n for n, d in self.nodes.items()
-                if d.get("file") and (d["file"] == path or d["file"].endswith("/" + path))]
-
-    def _rank(self, ids: list[str]) -> list[str]:
-        return sorted(ids, key=lambda n: (-self.degree[n], n))

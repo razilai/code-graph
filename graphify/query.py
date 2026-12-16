@@ -2,11 +2,11 @@
 from __future__ import annotations
 
 import math
-import re
 from collections import deque
 from collections.abc import Callable, Iterable
 
 from graphify.graph import Graph
+from graphify.lookup import near_misses
 from graphify.vocabulary import Kind, Rel
 
 # relation -> (label for outgoing edges, label for incoming edges), in display order
@@ -19,9 +19,6 @@ REL_LABELS = {
     Rel.REFERENCES: ("references", "referenced by"),
     Rel.IMPORTS: ("imports", "imported by"),
 }
-
-_STOP = set("""a an and are as at be by can do does for from how i in is it of on or the
-this to what when where which who why with use used uses using code function method class""".split())
 
 
 def _where(n: dict) -> str:
@@ -39,57 +36,15 @@ def node_line(g: Graph, nid: str) -> str:
     return f"[{n['kind']}] {nid}" + (f"  {where}" if where else "")
 
 
-def _ident_tokens(text: str) -> list[str]:
-    text = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", text)
-    return [t for t in re.split(r"[^A-Za-z0-9]+", text.lower()) if t]
-
-
-def _terms(text: str) -> list[str]:
-    return [t for t in _ident_tokens(text) if len(t) > 1 and t not in _STOP]
-
-
 # --------------------------------------------------------------------------- search
 
 
-def search_scores(g: Graph, text: str) -> list[tuple[float, str]]:
-    terms = _terms(text)
-    whole = text.strip().lower()
-    if not terms and not whole:
-        return []
-    scored = []
-    for nid, n in g.nodes.items():
-        label = n["label"].lower()
-        ltoks = set(_ident_tokens(n["label"]))
-        qn = nid.lower()
-        doc = (n.get("doc", "") + " " + n.get("signature", "")).lower()
-        s = 0.0
-        if label == whole or qn == whole or qn.endswith("." + whole):
-            s += 25
-        for t in terms:
-            if label == t:
-                s += 10
-            elif t in ltoks:
-                s += 5
-            elif t in label:
-                s += 3
-            elif t in qn:
-                s += 1.5
-            if t in doc:
-                s += 1
-        if s:
-            if n["kind"] == Kind.EXTERNAL:
-                s *= 0.5
-            scored.append((s * (1 + 0.15 * math.log1p(g.degree[nid])), nid))
-    scored.sort(key=lambda x: (-x[0], x[1]))
-    return scored
-
-
 def search(g: Graph, text: str, limit: int = 15) -> str:
-    hits = search_scores(g, text)[:limit]
+    hits = near_misses(g, text)[:limit]
     if not hits:
         return f"No nodes match {text!r}."
     lines = []
-    for _, nid in hits:
+    for nid in hits:
         n = g.nodes[nid]
         extra = n.get("signature") if n["kind"] in (Kind.FUNCTION, Kind.METHOD) else n.get("doc")
         lines.append(node_line(g, nid) + (f"\n    {extra}" if extra else ""))
