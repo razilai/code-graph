@@ -6,10 +6,14 @@ Spec: `.scratch/deepen-modules/spec.md` (candidate 03, Graph part).
 
 **Blocked by:** 02 (Relation vocabulary), 04 (One name lookup)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Graph exposes a small question set covering edges by relation and direction, module members, and externality.
-- [ ] No query filters raw edge lists by relation string or reads the adjacency dicts directly.
-- [ ] Graph-seam tests cover each question on the fixture project.
-- [ ] Exact-text query tests unchanged and green.
-- [ ] Golden snapshot unchanged.
+- [x] Graph exposes a small question set covering edges by relation and direction, module members, and externality.
+- [x] No query filters raw edge lists by relation string or reads the adjacency dicts directly.
+- [x] Graph-seam tests cover each question on the fixture project.
+- [x] Exact-text query tests unchanged and green.
+- [x] Golden snapshot unchanged.
+
+## Comments
+
+- 2026-12-16: Resolved on integration branch `deepen-modules`, merge c887692 (work b096edc). Code-review fixes merged in b5f5ea1.

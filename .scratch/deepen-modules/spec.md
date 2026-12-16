@@ -1,6 +1,6 @@
 # Spec: Deepen graphify-lite's modules
 
-Status: ready-for-agent
+Status: resolved
 
 Source: architecture review of 2026-12-16 (`/improve-codebase-architecture`), candidates 01–06, all accepted.
 

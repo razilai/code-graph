@@ -6,13 +6,17 @@ Spec: `.scratch/deepen-modules/spec.md` (candidate 01).
 
 **Blocked by:** 01 (Safety net)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] One open interface in the graph module; the CLI no longer parses graph.json, validates meta, or decides on rebuilds.
-- [ ] The project root of a graph is derived from its meta in exactly one place.
-- [ ] Building can target a specific graph file; `graphify build --out DIR` still writes `DIR/graph.json`.
-- [ ] Regression test: a stale custom-named graph file is rebuilt in place, and the next run does not rebuild.
-- [ ] Graph-module tests (no `main()`) cover: no graph found, unreadable file, foreign file left untouched, old schema refused with refresh disabled and rebuilt with it, stale detection for added, edited and removed files.
-- [ ] Existing CLI-level tests for refresh, foreign graphs and old schemas are migrated to the graph-module seam; a thin CLI test checks each failure reason still prints today's exact message.
-- [ ] The shallow load helper is folded into open or removed.
-- [ ] Golden snapshot and exact-text query tests unchanged.
+- [x] One open interface in the graph module; the CLI no longer parses graph.json, validates meta, or decides on rebuilds.
+- [x] The project root of a graph is derived from its meta in exactly one place.
+- [x] Building can target a specific graph file; `graphify build --out DIR` still writes `DIR/graph.json`.
+- [x] Regression test: a stale custom-named graph file is rebuilt in place, and the next run does not rebuild.
+- [x] Graph-module tests (no `main()`) cover: no graph found, unreadable file, foreign file left untouched, old schema refused with refresh disabled and rebuilt with it, stale detection for added, edited and removed files.
+- [x] Existing CLI-level tests for refresh, foreign graphs and old schemas are migrated to the graph-module seam; a thin CLI test checks each failure reason still prints today's exact message.
+- [x] The shallow load helper is folded into open or removed.
+- [x] Golden snapshot and exact-text query tests unchanged.
+
+## Comments
+
+- 2026-12-16: Resolved on integration branch `deepen-modules`, merge 415e5c5 (work c4d9703, follow-up 8a3c7e5). Code-review fixes merged in b5f5ea1.
