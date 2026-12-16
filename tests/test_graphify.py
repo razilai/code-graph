@@ -1,4 +1,5 @@
 import json
+import os
 import textwrap
 from pathlib import Path
 
@@ -8,6 +9,16 @@ from graphify import extract as X
 from graphify import query as Q
 from graphify.cli import main
 from graphify.graph import Graph, build, stale_files
+
+# Golden graph.json snapshots (meta excluded) for the FILES fixture project and for a frozen copy of
+# the package source in tests/golden/.frozen-src (a hidden dir, so neither pytest, the import system
+# nor `graphify build` on this repo picks it up). A normal run only compares. To regenerate after a
+# deliberate change in extraction output, run
+#     GRAPHIFY_UPDATE_GOLDEN=1 pytest -k golden
+# and review the diff of tests/golden/*.json before committing it.
+GOLDEN = Path(__file__).parent / "golden"
+FROZEN_SRC = GOLDEN / ".frozen-src"
+UPDATE_GOLDEN = os.environ.get("GRAPHIFY_UPDATE_GOLDEN") == "1"
 
 FILES = {
     "pkg/__init__.py": """
@@ -163,6 +174,30 @@ def has(g: Graph, src: str, rel: str, dst: str) -> bool:
     return any(e["target"] == dst and e["relation"] == rel for e in g.out[src])
 
 
+def _snapshot(data: dict) -> str:
+    """graph.json without meta, in a stable order, as diffable text."""
+    snap = {k: v for k, v in data.items() if k != "meta"}
+    snap["nodes"] = sorted(data["nodes"], key=lambda n: n["id"])
+    snap["edges"] = sorted(data["edges"], key=lambda e: json.dumps(e, sort_keys=True))
+    return json.dumps(snap, indent=1, sort_keys=True) + "\n"
+
+
+@pytest.mark.parametrize("name", ["fixture", "frozen-src"])
+def test_graph_matches_golden(tmp_path, name):
+    if name == "fixture":
+        root = tmp_path / "proj"
+        write(root, FILES)
+    else:
+        root = FROZEN_SRC
+    _, data = build(root, tmp_path / "out")
+    golden = GOLDEN / f"{name}.json"
+    if UPDATE_GOLDEN:
+        golden.write_text(_snapshot(data))
+        pytest.skip(f"regenerated {golden}")
+    assert golden.is_file(), f"missing {golden}; see GRAPHIFY_UPDATE_GOLDEN at the top of this file"
+    assert _snapshot(data) == golden.read_text()
+
+
 @pytest.mark.parametrize("src,rel,dst", [
     ("pkg.models.Base.save", "calls", "pkg.models.Base.validate"),
     ("pkg.models.User", "inherits", "pkg.models.Base"),
@@ -227,14 +262,129 @@ def test_resolve_names(project):
     assert set(g.resolve("validate")) == {"pkg.models.Base.validate", "pkg.models.User.validate"}
 
 
-def test_queries_render(project):
-    _, g = project
-    assert "pkg.service.Service.run" in Q.tree(g, "pkg.models.Base.save", "in", depth=2)
-    assert "pkg.service.main" in Q.affected(g, "pkg.service.Service.get")
-    assert "hops" in Q.path(g, "app", "pkg.db.Database.query")
-    assert Q.path(g, "app", "app").startswith("0 hops")
-    assert "def get(self) -> User" in Q.outline(g, "pkg.service")
-    assert Q.search(g, "database").splitlines()[0].startswith("[class] pkg.db.Database")
+@pytest.fixture(scope="module")
+def fresh_project(tmp_path_factory) -> Path:
+    """The FILES project built once and never modified (unlike `project`, which a CLI test edits)."""
+    root = tmp_path_factory.mktemp("fresh")
+    write(root, FILES)
+    build(root)
+    return root
+
+
+QUERY_OUTPUT = {
+    "search database": """
+        [class] pkg.db.Database  pkg/db.py:1-3
+        [method] pkg.db.Database.query  pkg/db.py:2-3
+            def query(self, sql)
+        [method] pkg.service.Service.__init__  pkg/service.py:7-9
+            def __init__(self, db: Database)
+    """,
+    "explain Service.run": """
+        [method] pkg.service.Service.run  pkg/service.py:15-19
+          def run(self)
+          defined in (1):
+            [class] pkg.service.Service  pkg/service.py:6-22
+          calls (4):
+            [method] pkg.db.Database.query  pkg/db.py:2-3  @pkg/service.py:19
+            [method] pkg.models.Base.save  pkg/models.py:2-3  @pkg/service.py:17
+            [method] pkg.service.Service.get  pkg/service.py:11-13  @pkg/service.py:16
+            [function] pkg.service.helper  pkg/service.py:24-25  @pkg/service.py:18
+          called by (1):
+            [function] pkg.service.main  pkg/service.py:30-36  @pkg/service.py:31
+          references (1):
+            [method] pkg.service.Service.handle  pkg/service.py:21-22  @pkg/service.py:18
+    """,
+    "explain models.py:Base": """
+        [class] pkg.models.Base  pkg/models.py:1-6
+          class Base
+          contains (2):
+            [method] pkg.models.Base.save  pkg/models.py:2-3
+            [method] pkg.models.Base.validate  pkg/models.py:5-6
+          defined in (1):
+            [module] pkg.models  pkg/models.py
+          subclassed by (1):
+            [class] pkg.models.User  pkg/models.py:8-10
+    """,
+    "callers Database.query -d 2": """
+        [method] pkg.db.Database.query  pkg/db.py:2-3
+          [method] pkg.service.Service.get  pkg/service.py:11-13
+            [method] pkg.service.Service.run  pkg/service.py:15-19
+          pkg.service.Service.run  (seen)
+    """,
+    "callees Service.run": """
+        [method] pkg.service.Service.run  pkg/service.py:15-19
+          [method] pkg.db.Database.query  pkg/db.py:2-3
+          [method] pkg.models.Base.save  pkg/models.py:2-3
+          [method] pkg.service.Service.get  pkg/service.py:11-13
+          [method] pkg.service.Service.handle  pkg/service.py:21-22 (references)
+          [function] pkg.service.helper  pkg/service.py:24-25
+    """,
+    "affected Base.validate": """
+        [method] pkg.models.Base.validate  pkg/models.py:5-6
+          5 dependents in 3 files (depth <= 3)
+          1 calls        [method] pkg.models.Base.save  pkg/models.py:2-3
+          1 calls        [method] pkg.models.User.validate  pkg/models.py:9-10
+          2 calls        [module] app  app.py
+          2 calls        [method] pkg.service.Service.run  pkg/service.py:15-19
+          3 calls        [function] pkg.service.main  pkg/service.py:30-36
+        files: app.py, pkg/models.py, pkg/service.py
+    """,
+    "affected Database": """
+        [class] pkg.db.Database  pkg/db.py:1-3
+          2 dependents in 1 files (depth <= 3)
+          1 imports      [module] pkg.service  pkg/service.py
+          1 calls        [method] pkg.service.Service.__init__  pkg/service.py:7-9
+        files: pkg/service.py
+    """,
+    "path app Database.query": """
+        3 hops
+        [module] app  app.py
+          --calls-->
+        [method] pkg.models.Base.save  pkg/models.py:2-3
+          <--calls--
+        [method] pkg.service.Service.run  pkg/service.py:15-19
+          --calls-->
+        [method] pkg.db.Database.query  pkg/db.py:2-3
+    """,
+    "path --directed main Database.query": """
+        2 hops
+        [function] pkg.service.main  pkg/service.py:30-36
+          --calls-->
+        [method] pkg.service.Service.run  pkg/service.py:15-19
+          --calls-->
+        [method] pkg.db.Database.query  pkg/db.py:2-3
+    """,
+    "path --directed app Database.query": """
+        No path from app to pkg.db.Database.query.
+    """,
+    "path app app": """
+        0 hops
+        [module] app  app.py
+    """,
+    "outline pkg/service.py": """
+        [module] pkg.service  pkg/service.py
+          imports: ext:typing, pkg.db, pkg.db.Database, pkg.models.User
+              6  class Service
+                7  def __init__(self, db: Database)
+               11  def get(self) -> User
+               15  def run(self)
+               21  def handle(self)
+             24  def helper(cb)
+             27  def make() -> 'Service'
+             30  def main()
+               35  def inner()
+             38  def shadow()
+    """,
+}
+
+
+@pytest.mark.parametrize("command", QUERY_OUTPUT)
+def test_query_output_is_exact(fresh_project, monkeypatch, capsys, command):
+    monkeypatch.chdir(fresh_project)
+    main(command.split())
+    captured = capsys.readouterr()
+    assert captured.err == ""
+    assert captured.out == textwrap.dedent(QUERY_OUTPUT[command]).lstrip("\n")
 
 
 def test_cli_and_auto_refresh(project, capsys, monkeypatch):
@@ -297,15 +447,40 @@ def test_unparsable_file_is_skipped(tmp_path, monkeypatch):
     assert "ok.f" in {n["id"] for n in data["nodes"]}
 
 
+def _alias_chain(length: int, use: int) -> str:
+    """y.py: a0 = Foo(), then a1 = a0 ... a<length> = a<length-1>, and g() calling a<use>.go()."""
+    aliases = "\n".join(f"a{i} = a{i - 1}" for i in range(1, length + 1))
+    return (f"class Foo:\n    def go(self):\n        pass\n\na0 = Foo()\n{aliases}\n\n"
+            f"def g():\n    a{use}.go()\n")
+
+
 @pytest.mark.parametrize("importer", ["x.py", "z.py"])   # sorts before / after y.py
 def test_resolution_does_not_depend_on_file_order(tmp_path, importer):
-    aliases = "\n".join(f"a{i} = a{i - 1}" for i in range(1, 16))
     g = make(tmp_path, {
-        "y.py": f"class Foo:\n    def go(self):\n        pass\n\na0 = Foo()\n{aliases}\n\n"
-                "def g():\n    a6.go()\n",
-        importer: "from y import a15\n\ndef h():\n    a15.go()\n",
+        "y.py": _alias_chain(15, use=6),
+        importer: "from y import a15, a8\n\ndef h():\n    a15.go()\n\ndef k():\n    a8.go()\n",
     })
+    mod = importer.removesuffix(".py")
     assert has(g, "y.g", "calls", "y.Foo.go"), Q.explain(g, "y.g")
+    assert has(g, f"{mod}.k", "calls", "y.Foo.go"), Q.explain(g, f"{mod}.k")
+    assert not has(g, f"{mod}.h", "calls", "y.Foo.go"), Q.explain(g, f"{mod}.h")   # past the budget
+
+
+# The resolver's recursion budget (_MAX_DEPTH) pinned as alias hops: a chain of 10 resolves inside its
+# own module and one of 11 does not; through a `from y import` one hop is spent on the import.
+@pytest.mark.parametrize("hops,resolves", [(10, True), (11, False)])
+def test_alias_chain_budget_in_module(tmp_path, hops, resolves):
+    g = make(tmp_path, {"y.py": _alias_chain(hops, use=hops)})
+    assert has(g, "y.g", "calls", "y.Foo.go") is resolves, Q.explain(g, "y.g")
+
+
+@pytest.mark.parametrize("hops,resolves", [(9, True), (10, False)])
+def test_alias_chain_budget_through_import(tmp_path, hops, resolves):
+    g = make(tmp_path, {
+        "y.py": _alias_chain(hops, use=0),
+        "x.py": f"from y import a{hops}\n\ndef h():\n    a{hops}.go()\n",
+    })
+    assert has(g, "x.h", "calls", "y.Foo.go") is resolves, Q.explain(g, "x.h")
 
 
 def test_relative_import_beyond_top_package(tmp_path):

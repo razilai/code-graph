@@ -1,0 +1,741 @@
+"""Python source tree -> code graph (nodes + edges). Standard library only.
+
+Pass 1 (`_FileParser`) turns each file into `Scope` records: modules, classes and
+functions, the names each scope binds, and the raw call / reference sites in it.
+Pass 2 (`_Resolver`) resolves those names across files with Python's scoping
+rules (local -> enclosing -> module -> imports) plus light type inference
+(`x = Foo()`, `x: Foo`, `self.x = Foo()`, return annotations, `super()`), then
+emits nodes and edges.
+
+Edge relations:
+    contains      module/class/function -> the definition nested directly in it
+    imports       module -> module or symbol it imports (or ext:<pkg> when external)
+    calls         function/method/class/module -> function/method/class it calls
+    references    same, for a non-call use (callbacks, type annotations, aliases)
+    inherits      class -> base class
+    overrides     method -> the base-class method it overrides
+    decorated_by  function/class -> its decorator
+"""
+from __future__ import annotations
+
+import ast
+import os
+import sys
+import warnings
+from collections import defaultdict
+from dataclasses import dataclass, field
+from pathlib import Path
+
+SKIP_DIRS = {"__pycache__", "node_modules", "site-packages", "graphify-out"}
+OUTPUT_DIRS = {"venv", "env", "build", "dist"}   # skipped unless they are packages
+
+# A name chain such as ("self", "db", "query"). The head may instead be
+# ("call", <parts>) for the result of a call, or "super()".
+Parts = tuple
+
+_MAX_DEPTH = 24
+
+
+def collect_files(root: Path) -> list[Path]:
+    """Every .py file under root, skipping hidden, virtualenv and build dirs."""
+    out: list[Path] = []
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = sorted(d for d in dirnames if not _skip_dir(Path(dirpath) / d))
+        out.extend(Path(dirpath) / f for f in sorted(filenames) if f.endswith(".py"))
+    return out
+
+
+def _skip_dir(d: Path) -> bool:
+    name = d.name
+    return (
+        name in SKIP_DIRS or name.startswith(".") or name.endswith(".egg-info")
+        or (name in OUTPUT_DIRS and not (d / "__init__.py").exists())
+        or (d / "pyvenv.cfg").exists()
+    )
+
+
+@dataclass
+class Scope:
+    qualname: str
+    kind: str                      # module | class | function | method
+    name: str
+    file: str
+    line: int
+    end_line: int
+    parent: str | None = None      # lexical parent scope
+    doc: str = ""
+    signature: str = ""
+    bindings: dict[str, list[tuple[str, object]]] = field(default_factory=lambda: defaultdict(list))
+    outer_names: dict[str, str] = field(default_factory=dict)   # name -> "global" | "nonlocal"
+    calls: list[tuple[Parts, int]] = field(default_factory=list)
+    refs: list[tuple[Parts, int]] = field(default_factory=list)
+    decorators: list[tuple[Parts, int]] = field(default_factory=list)
+    returns: Parts | None = None
+    # class only
+    bases: list[Parts] = field(default_factory=list)
+    attrs: dict[str, list[tuple[str, Parts, str]]] = field(default_factory=lambda: defaultdict(list))
+    # module only
+    imports: list[tuple[str, int, int]] = field(default_factory=list)   # (dotted, level, line)
+    star_imports: list[tuple[str, int]] = field(default_factory=list)
+    is_package: bool = False
+
+
+# --------------------------------------------------------------------------- pass 1
+
+
+def expr_parts(e: ast.AST) -> Parts | None:
+    """`a.b.c` -> ("a","b","c"); `f(x).m` -> (("call",("f",)),"m"); else None."""
+    if isinstance(e, ast.Name):
+        return (e.id,)
+    if isinstance(e, ast.Attribute):
+        p = expr_parts(e.value)
+        return p + (e.attr,) if p else None
+    if isinstance(e, ast.Call):
+        p = expr_parts(e.func)
+        if p is None:
+            return None
+        if p == ("super",):
+            return ("super()",)
+        return (("call", p),)
+    return None
+
+
+def annotation_parts(e: ast.AST | None) -> Parts | None:
+    """Class named by a type annotation, unwrapping Optional/Union/X | None/"X"."""
+    if e is None:
+        return None
+    if isinstance(e, ast.Constant) and isinstance(e.value, str):
+        try:
+            return annotation_parts(ast.parse(e.value, mode="eval").body)
+        except SyntaxError:
+            return None
+    if isinstance(e, ast.BinOp) and isinstance(e.op, ast.BitOr):
+        for side in (e.left, e.right):
+            if not (isinstance(side, ast.Constant) and side.value is None):
+                return annotation_parts(side)
+        return None
+    if isinstance(e, ast.Subscript):
+        head = expr_parts(e.value)
+        if head and head[-1] in ("Optional", "Union", "Annotated", "ClassVar", "Final"):
+            inner = e.slice.elts[0] if isinstance(e.slice, ast.Tuple) else e.slice
+            return annotation_parts(inner)
+        return None
+    if isinstance(e, (ast.Name, ast.Attribute)):
+        return expr_parts(e)
+    return None
+
+
+def _clip(text: str, width: int = 200) -> str:
+    return text if len(text) <= width else text[: width - 3] + "..."
+
+
+def _first_line(text: str | None) -> str:
+    return _clip(text.strip().splitlines()[0].strip(), 160) if text else ""
+
+
+def _target_names(t: ast.AST) -> list[str]:
+    if isinstance(t, ast.Name):
+        return [t.id]
+    if isinstance(t, (ast.Tuple, ast.List)):
+        return [n for e in t.elts for n in _target_names(e)]
+    if isinstance(t, ast.Starred):
+        return _target_names(t.value)
+    return []
+
+
+class _FileParser:
+    def __init__(self, module_id: str, rel_file: str, tree: ast.Module, is_package: bool):
+        self.scopes: dict[str, Scope] = {}
+        end = max((getattr(n, "end_lineno", 1) or 1 for n in tree.body), default=1)
+        self.module = self._add(Scope(
+            qualname=module_id, kind="module", name=module_id.rsplit(".", 1)[-1],
+            file=rel_file, line=1, end_line=end, doc=_first_line(ast.get_docstring(tree)),
+            is_package=is_package,
+        ))
+        self.visit_body(tree.body, self.module)
+
+    def _add(self, scope: Scope) -> Scope:
+        existing = self.scopes.get(scope.qualname)
+        if existing is not None and existing.kind != scope.kind:
+            # a class and a function under one name (e.g. TYPE_CHECKING fallbacks): keep both
+            scope.qualname = f"{scope.qualname}@{scope.line}"
+            existing = self.scopes.get(scope.qualname)
+        if existing is not None:   # redefinition (property setter, conditional def): merge
+            return existing
+        self.scopes[scope.qualname] = scope
+        return scope
+
+    # statements -------------------------------------------------------------
+
+    def visit_body(self, stmts: list[ast.stmt], scope: Scope) -> None:
+        for s in stmts:
+            self.visit_stmt(s, scope)
+
+    def visit_stmt(self, s: ast.stmt, scope: Scope) -> None:
+        if isinstance(s, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            return self.visit_function(s, scope)
+        if isinstance(s, ast.ClassDef):
+            return self.visit_class(s, scope)
+        if isinstance(s, ast.Import):
+            for a in s.names:
+                self.module.imports.append((a.name, 0, s.lineno))
+                if a.asname:
+                    scope.bindings[a.asname].append(("import", (a.name, 0)))
+                else:
+                    top = a.name.split(".")[0]
+                    scope.bindings[top].append(("import", (top, 0)))
+            return
+        if isinstance(s, ast.ImportFrom):
+            mod = s.module or ""
+            for a in s.names:
+                if a.name == "*":
+                    self.module.star_imports.append((mod, s.level))
+                    self.module.imports.append((mod, s.level, s.lineno))
+                    continue
+                full = f"{mod}.{a.name}" if mod else a.name
+                self.module.imports.append((full, s.level, s.lineno))
+                scope.bindings[a.asname or a.name].append(("import", (full, s.level)))
+            return
+        if isinstance(s, ast.Global):
+            scope.outer_names.update(dict.fromkeys(s.names, "global"))
+            return
+        if isinstance(s, ast.Nonlocal):
+            scope.outer_names.update(dict.fromkeys(s.names, "nonlocal"))
+            return
+
+        if isinstance(s, ast.Assign):
+            for t in s.targets:
+                self.bind(t, s.value, scope)
+        elif isinstance(s, ast.AnnAssign):
+            self.bind(s.target, s.annotation, scope, annotated=True)
+        elif isinstance(s, (ast.AugAssign, ast.For, ast.AsyncFor)):
+            self.bind(s.target, None, scope)
+        elif isinstance(s, (ast.With, ast.AsyncWith)):
+            for item in s.items:
+                if item.optional_vars is not None:
+                    self.bind(item.optional_vars, item.context_expr, scope)
+        elif isinstance(s, (ast.Try, getattr(ast, "TryStar", ast.Try))):
+            for h in s.handlers:
+                if h.name:
+                    scope.bindings[h.name].append(("unknown", None))
+
+        for value in ast.iter_child_nodes(s):
+            self.visit_child(value, scope)
+
+    def visit_child(self, v: ast.AST, scope: Scope) -> None:
+        if isinstance(v, ast.stmt):
+            self.visit_stmt(v, scope)
+        elif isinstance(v, ast.expr):
+            self.walk_expr(v, scope)
+        elif isinstance(v, ast.excepthandler):
+            if v.type is not None:
+                self.walk_expr(v.type, scope)
+            self.visit_body(v.body, scope)
+        elif isinstance(v, ast.withitem):
+            self.walk_expr(v.context_expr, scope)
+        elif isinstance(v, ast.match_case):
+            self.visit_pattern(v.pattern, scope)
+            if v.guard is not None:
+                self.walk_expr(v.guard, scope)
+            self.visit_body(v.body, scope)
+
+    def visit_pattern(self, pattern: ast.pattern, scope: Scope) -> None:
+        """Bind a case pattern's capture names; record the classes and values it names."""
+        for p in ast.walk(pattern):
+            if isinstance(p, (ast.MatchAs, ast.MatchStar)) and p.name:
+                scope.bindings[p.name].append(("unknown", None))
+            elif isinstance(p, ast.MatchMapping):
+                if p.rest:
+                    scope.bindings[p.rest].append(("unknown", None))
+                for k in p.keys:
+                    self.walk_expr(k, scope)
+            elif isinstance(p, ast.MatchClass):
+                self.walk_expr(p.cls, scope)
+            elif isinstance(p, ast.MatchValue):
+                self.walk_expr(p.value, scope)
+
+    def bind(self, target: ast.AST, value: ast.AST | None, scope: Scope, annotated: bool = False) -> None:
+        if isinstance(target, ast.Name):
+            if annotated:
+                p = annotation_parts(value)
+                entry = ("ann", p) if p else ("unknown", None)
+            elif isinstance(value, ast.Constant) and value.value is None:
+                entry = ("none", None)
+            else:
+                p = expr_parts(value) if value is not None else None
+                entry = ("value", p) if p else ("unknown", None)
+            scope.bindings[target.id].append(entry)
+            if scope.kind == "class":
+                kind, parts = entry
+                if parts:
+                    scope.attrs[target.id].append((kind, parts, scope.qualname))
+            return
+        if isinstance(target, ast.Attribute) and isinstance(target.value, ast.Name):
+            # self.x = Foo()  /  self.x: Foo = ...  inside a method
+            selfb = scope.bindings.get(target.value.id) if scope.kind == "method" else None
+            if selfb and selfb[0][0] == "self" and selfb[0][1][0] == "inst" and value is not None:
+                cls = self.scopes[selfb[0][1][1]]
+                p = annotation_parts(value) if annotated else expr_parts(value)
+                if p:
+                    cls.attrs[target.attr].append(("ann" if annotated else "value", p, scope.qualname))
+            return
+        for name in _target_names(target):
+            scope.bindings[name].append(("unknown", None))
+
+    # definitions ------------------------------------------------------------
+
+    def _decorators(self, node, parent: Scope, scope: Scope) -> list[str]:
+        names = []
+        for d in node.decorator_list:
+            fn = d.func if isinstance(d, ast.Call) else d
+            p = expr_parts(fn)
+            if p:
+                scope.decorators.append((p, d.lineno))
+                names.append(p[-1] if isinstance(p[-1], str) else "")
+            if isinstance(d, ast.Call):
+                for a in [*d.args, *(k.value for k in d.keywords)]:
+                    self.walk_expr(a, parent)
+        return names
+
+    def visit_function(self, node: ast.FunctionDef | ast.AsyncFunctionDef, parent: Scope) -> None:
+        kind = "method" if parent.kind == "class" else "function"
+        qn = f"{parent.qualname}.{node.name}"
+        args = node.args
+        sig = f"{'async ' if isinstance(node, ast.AsyncFunctionDef) else ''}def {node.name}({ast.unparse(args)})"
+        if node.returns is not None:
+            sig += f" -> {ast.unparse(node.returns)}"
+        scope = self._add(Scope(
+            qualname=qn, kind=kind, name=node.name, file=self.module.file, line=node.lineno,
+            end_line=node.end_lineno or node.lineno, parent=parent.qualname,
+            doc=_first_line(ast.get_docstring(node)), signature=_clip(sig),
+            returns=annotation_parts(node.returns),
+        ))
+        parent.bindings[node.name].append(("def", scope.qualname))
+        decos = self._decorators(node, parent, scope)
+
+        params = [*args.posonlyargs, *args.args, *args.kwonlyargs]
+        params += [a for a in (args.vararg, args.kwarg) if a is not None]
+        role = None
+        if kind == "method" and "staticmethod" not in decos and (args.posonlyargs or args.args):
+            role = "cls" if "classmethod" in decos or node.name in ("__new__", "__init_subclass__") else "inst"
+        for i, a in enumerate(params):
+            if i == 0 and role:
+                scope.bindings[a.arg].append(("self", (role, parent.qualname)))
+                continue
+            ann = annotation_parts(a.annotation)
+            scope.bindings[a.arg].append(("ann", ann) if ann else ("unknown", None))
+            if a.annotation is not None:
+                self.walk_expr(a.annotation, scope)
+        if node.returns is not None:
+            self.walk_expr(node.returns, scope)
+        for d in [*args.defaults, *(d for d in args.kw_defaults if d is not None)]:
+            self.walk_expr(d, parent)
+        self.visit_body(node.body, scope)
+
+    def visit_class(self, node: ast.ClassDef, parent: Scope) -> None:
+        qn = f"{parent.qualname}.{node.name}"
+        bases = [p for p in (expr_parts(b) for b in node.bases) if p]
+        sig = f"class {node.name}({', '.join(ast.unparse(b) for b in node.bases)})" if node.bases else f"class {node.name}"
+        scope = self._add(Scope(
+            qualname=qn, kind="class", name=node.name, file=self.module.file, line=node.lineno,
+            end_line=node.end_lineno or node.lineno, parent=parent.qualname,
+            doc=_first_line(ast.get_docstring(node)), signature=_clip(sig), bases=bases,
+        ))
+        parent.bindings[node.name].append(("def", scope.qualname))
+        self._decorators(node, parent, scope)
+        self.visit_body(node.body, scope)
+
+    # expressions ------------------------------------------------------------
+
+    def walk_expr(self, root: ast.AST, scope: Scope, masked: frozenset = frozenset()) -> None:
+        stack: list[tuple[ast.AST, frozenset]] = [(root, masked)]
+        while stack:
+            n, m = stack.pop()
+            if isinstance(n, ast.Call):
+                p = expr_parts(n.func)
+                if p is not None:
+                    if not (isinstance(p[0], str) and p[0] in m):
+                        scope.calls.append((p, n.lineno))
+                    stack.extend((c, m) for c in _chain_inner(n.func))
+                else:
+                    stack.append((n.func, m))
+                stack.extend((a, m) for a in n.args)
+                stack.extend((k.value, m) for k in n.keywords)
+                continue
+            if isinstance(n, (ast.Name, ast.Attribute)) and isinstance(n.ctx, ast.Load):
+                p = expr_parts(n)
+                if p is not None:
+                    if not (isinstance(p[0], str) and p[0] in m):
+                        scope.refs.append((p, n.lineno))
+                    stack.extend((c, m) for c in _chain_inner(n))
+                    continue
+            if isinstance(n, (ast.ListComp, ast.SetComp, ast.GeneratorExp, ast.DictComp)):
+                inner = m | {name for g in n.generators for name in _target_names(g.target)}
+                stack.extend((c, inner) for c in ast.iter_child_nodes(n))
+                continue
+            if isinstance(n, ast.Lambda):
+                a = n.args
+                names = {x.arg for x in [*a.posonlyargs, *a.args, *a.kwonlyargs, a.vararg, a.kwarg] if x}
+                stack.append((n.body, m | names))
+                continue
+            if isinstance(n, ast.NamedExpr):
+                self.bind(n.target, n.value, scope)
+            stack.extend((c, m) for c in ast.iter_child_nodes(n))
+
+
+def _chain_inner(e: ast.AST) -> list[ast.AST]:
+    """Calls nested inside a name chain, e.g. `a.b(x)` inside `a.b(x).c`."""
+    out = []
+    while isinstance(e, (ast.Attribute, ast.Call)):
+        if isinstance(e, ast.Call):
+            out.append(e)
+            break
+        e = e.value
+    return out
+
+
+# --------------------------------------------------------------------------- modules
+
+
+@dataclass
+class _ModuleIndex:
+    by_name: dict[str, list[str]] = field(default_factory=lambda: defaultdict(list))
+    canonical: dict[str, str] = field(default_factory=dict)   # module id -> import name
+    prefixes: set[str] = field(default_factory=set)            # namespace packages
+
+    def add(self, name: str, module_id: str) -> None:
+        if module_id not in self.by_name[name]:
+            self.by_name[name].append(module_id)
+        parts = name.split(".")
+        self.prefixes.update(".".join(parts[:i]) for i in range(1, len(parts)))
+
+
+def _module_names(root: Path, path: Path) -> tuple[str, str, bool]:
+    """(module id, canonical import name, is_package) for a file under root."""
+    rel = path.relative_to(root).with_suffix("")
+    parts = list(rel.parts)
+    is_package = parts[-1] == "__init__"
+    if is_package:
+        parts.pop()
+    root_is_pkg = (root / "__init__.py").exists()
+    mid_parts = ([root.name] if root_is_pkg else []) + parts
+    module_id = ".".join(mid_parts) or root.name
+
+    imp = [] if is_package else [path.stem]
+    d = path.parent
+    while (d == root or root in d.parents) and (d / "__init__.py").exists():
+        imp.insert(0, d.name)
+        d = d.parent
+    return module_id, ".".join(imp) or module_id, is_package
+
+
+# --------------------------------------------------------------------------- pass 2
+
+
+def _unique(results: set) -> tuple | None:
+    """The single result all candidates agree on, or None."""
+    return results.pop() if len(results) == 1 else None
+
+
+class _Resolver:
+    def __init__(self, scopes: dict[str, Scope], index: _ModuleIndex):
+        self.scopes = scopes
+        self.index = index
+        self._memo: dict[tuple, tuple | None] = {}
+        self._mro: dict[str, list[str]] = {}
+
+    def module_of(self, qn: str) -> Scope:
+        s = self.scopes[qn]
+        while s.parent is not None:
+            s = self.scopes[s.parent]
+        return s
+
+    def is_module(self, qn: str) -> bool:
+        s = self.scopes.get(qn)
+        return s is not None and s.kind == "module"
+
+    def class_of(self, ref: tuple | None) -> str | None:
+        """The class a ref names, if it is a class symbol."""
+        return ref[1] if ref and ref[0] == "sym" and self.scopes[ref[1]].kind == "class" else None
+
+    def instance(self, ref: tuple | None) -> tuple | None:
+        cls = self.class_of(ref)
+        return ("inst", cls) if cls else None
+
+    # modules / imports ------------------------------------------------------
+
+    def find_module(self, dotted: str, importer: Scope) -> str | None:
+        cands = self.index.by_name.get(dotted)
+        if not cands:
+            return None
+        exact = [c for c in cands if self.index.canonical[c] == dotted]
+        if dotted.split(".")[0] in sys.stdlib_module_names:   # a local file must not shadow the stdlib
+            cands = exact
+        elif len(cands) > 1:
+            cands = exact or cands
+        if len(cands) > 1:
+            # Prefer the candidate on the importer's own sys.path root (its id minus its import name).
+            own = self.index.canonical.get(importer.qualname, importer.qualname).split(".")
+            here = importer.qualname.split(".")[: -len(own)]
+            depth = len(dotted.split("."))
+            near = [c for c in cands if c.split(".")[:-depth] == here]
+            cands = near or cands
+        return cands[0] if len(cands) == 1 else None
+
+    def import_target(self, dotted: str, level: int, importer: Scope) -> str | None:
+        """Absolute dotted name of an import in module-id space; 'ext:<pkg>' if external."""
+        if level:
+            base = importer.qualname.split(".")
+            if not importer.is_package:
+                base = base[:-1]
+            if level - 1 > len(base):   # beyond the top-level package: ImportError in Python
+                return None
+            if level > 1:
+                base = base[: len(base) - (level - 1)]
+            return ".".join(base + ([dotted] if dotted else [])) or None
+        parts = dotted.split(".")
+        for i in range(len(parts), 0, -1):
+            mid = self.find_module(".".join(parts[:i]), importer)
+            if mid:
+                return ".".join([mid, *parts[i:]])
+        return f"ext:{parts[0]}"
+
+    def module_prefix(self, q: str) -> str | None:
+        """Longest dotted prefix of q that is a module."""
+        parts = q.split(".")
+        for i in range(len(parts), 0, -1):
+            if self.is_module(head := ".".join(parts[:i])):
+                return head
+        return None
+
+    def resolve_qualname(self, q: str, depth: int = 0) -> tuple | None:
+        if q.startswith("ext:"):
+            return ("ext", q[4:])
+        if depth > _MAX_DEPTH:
+            return None
+        key = ("qualname", q, depth)
+        if key not in self._memo:
+            head = self.module_prefix(q)
+            ref: tuple | None = ("sym", head) if head else None
+            for attr in q.removeprefix(head or "").split(".")[1:]:
+                ref = self.member(ref, attr, depth + 1) if ref else None
+            self._memo[key] = ref
+        return self._memo[key]
+
+    def star_member(self, mod: Scope, name: str, depth: int) -> tuple | None:
+        """name as found through mod's `from X import *` imports."""
+        for dotted, level in mod.star_imports:
+            target = self.import_target(dotted, level, mod)
+            base = self.resolve_qualname(target, depth + 1) if target else None
+            hit = self.member(base, name, depth + 1) if base and base != ("sym", mod.qualname) else None
+            if hit:
+                return hit
+        return None
+
+    # names ------------------------------------------------------------------
+
+    def lookup(self, name: str, ctx: str, depth: int) -> tuple | None:
+        qn: str | None = ctx
+        first = True
+        while qn is not None:
+            sc = self.scopes[qn]
+            if sc.kind == "class" and not first:
+                qn = sc.parent
+                continue
+            first = False
+            how = sc.outer_names.get(name) if sc.kind != "module" else None
+            if how == "global":
+                qn = self.module_of(qn).qualname
+                continue
+            if how == "nonlocal":
+                qn = sc.parent
+                continue
+            if name in sc.bindings:
+                return self.resolve_bindings(sc.bindings[name], qn, depth)
+            if sc.kind == "module":
+                return self.star_member(sc, name, depth)
+            qn = sc.parent
+        return None
+
+    def resolve_bindings(self, entries: list, ctx: str, depth: int) -> tuple | None:
+        return _unique({self.resolve_binding(kind, payload, ctx, depth) for kind, payload in entries if kind != "none"})
+
+    def resolve_binding(self, kind: str, payload, ctx: str, depth: int) -> tuple | None:
+        if kind == "def":
+            return ("sym", payload)
+        if kind == "self":
+            role, cls = payload
+            return ("inst", cls) if role == "inst" else ("sym", cls)
+        if kind == "import":
+            dotted, level = payload
+            importer = self.module_of(ctx)
+            target = self.import_target(dotted, level, importer)
+            if target and target.startswith("ext:") and dotted in self.index.prefixes:
+                return ("ns", (dotted, importer.qualname))
+            return self.resolve_qualname(target, depth + 1) if target else None
+        if kind == "value":
+            return self.resolve_expr(payload, ctx, depth + 1)
+        if kind == "ann":
+            return self.instance(self.resolve_expr(payload, ctx, depth + 1))
+        return None
+
+    def resolve_expr(self, parts: Parts, ctx: str, depth: int = 0) -> tuple | None:
+        # Memoized per depth: every recursive step goes one level deeper, so _MAX_DEPTH ends
+        # cycles, and a result never depends on which lookup happened to run first.
+        if depth > _MAX_DEPTH:
+            return None
+        key = (parts, ctx, depth)
+        if key in self._memo:
+            return self._memo[key]
+        head = parts[0]
+        if isinstance(head, tuple):
+            ref = self.call_result(self.resolve_expr(head[1], ctx, depth + 1), depth)
+        elif head == "super()":
+            s = self.scopes[ctx]
+            ref = ("super", s.parent) if s.kind == "method" else None
+        else:
+            ref = self.lookup(head, ctx, depth + 1)
+        for attr in parts[1:]:
+            ref = self.member(ref, attr, depth + 1) if ref else None
+        self._memo[key] = ref
+        return ref
+
+    def call_result(self, ref: tuple | None, depth: int) -> tuple | None:
+        """Calling a class gives an instance of it; calling a function, its annotated return class."""
+        if ref and ref[0] == "sym" and self.scopes[ref[1]].returns:
+            return self.instance(self.resolve_expr(self.scopes[ref[1]].returns, ref[1], depth + 1))
+        return self.instance(ref)
+
+    # members ----------------------------------------------------------------
+
+    def mro(self, cls: str) -> list[str]:
+        if cls in self._mro:
+            return self._mro[cls]
+        self._mro[cls] = [cls]          # cycle guard
+        out = [cls]
+        for base in self.bases(cls):
+            for c in self.mro(base):
+                if c not in out:
+                    out.append(c)
+        self._mro[cls] = out
+        return out
+
+    def bases(self, cls: str) -> list[str]:
+        s = self.scopes[cls]
+        found = (self.class_of(self.resolve_expr(p, s.parent or cls, 1)) for p in s.bases)
+        return [b for b in found if b and b != cls]
+
+    def class_member(self, classes: list[str], attr: str, depth: int) -> tuple | None:
+        for c in classes:
+            s = self.scopes[c]
+            defs = [p for k, p in s.bindings.get(attr, []) if k == "def"]
+            if defs:
+                return ("sym", defs[-1])
+            if attr in s.attrs:
+                return _unique({self.resolve_binding(kind, parts, ctx, depth) for kind, parts, ctx in s.attrs[attr]})
+        return None
+
+    def member(self, ref: tuple, attr: str, depth: int) -> tuple | None:
+        kind, target = ref
+        if depth > _MAX_DEPTH or kind == "ext":
+            return None
+        if kind == "ns":   # namespace package (directory without __init__.py)
+            dotted, importer = target
+            return self.resolve_binding("import", (f"{dotted}.{attr}", 0), importer, depth + 1)
+        if kind == "super":
+            return self.class_member(self.mro(target)[1:], attr, depth)
+        s = self.scopes[target]
+        if kind == "inst" or s.kind == "class":
+            return self.class_member(self.mro(target), attr, depth)
+        if s.kind != "module":
+            return None
+        if attr in s.bindings:
+            return self.resolve_bindings(s.bindings[attr], target, depth + 1)
+        if self.is_module(f"{target}.{attr}"):
+            return ("sym", f"{target}.{attr}")
+        return self.star_member(s, attr, depth)
+
+
+# --------------------------------------------------------------------------- driver
+
+
+def extract(root: Path, files: list[Path] | None = None) -> dict:
+    """Parse every Python file under root and return {"nodes": [...], "edges": [...], "errors": [...]}."""
+    root = root.resolve()
+    files = collect_files(root) if files is None else files
+    scopes: dict[str, Scope] = {}
+    index = _ModuleIndex()
+    errors: list[str] = []
+
+    for path in files:
+        rel = path.relative_to(root).as_posix()
+        module_id, canonical, is_pkg = _module_names(root, path)
+        if module_id in scopes:
+            module_id = rel   # two files mapping to one module id: fall back to the path
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                tree = ast.parse(path.read_bytes(), filename=rel)
+            parsed = _FileParser(module_id, rel, tree, is_pkg).scopes
+        except (SyntaxError, ValueError, OSError, RecursionError, MemoryError) as exc:
+            errors.append(f"{rel}: {type(exc).__name__}: {exc}")   # e.g. a deeply nested generated file
+            continue
+        scopes.update(parsed)
+        index.canonical[module_id] = canonical
+        id_parts = module_id.split(".")
+        for i in range(0, len(id_parts) - len(canonical.split(".")) + 1):
+            index.add(".".join(id_parts[i:]), module_id)
+        index.add(canonical, module_id)
+
+    r = _Resolver(scopes, index)
+    edges: dict[tuple[str, str, str], dict] = {}
+
+    def add(src: str, dst: str, rel: str, line: int) -> None:
+        e = edges.setdefault((src, dst, rel), {"source": src, "target": dst, "relation": rel, "line": line, "count": 0})
+        e["count"] += 1
+
+    def code_target(ref: tuple | None) -> str | None:
+        return ref[1] if ref and ref[0] == "sym" and scopes[ref[1]].kind != "module" else None
+
+    for s in scopes.values():
+        if s.parent is not None:
+            add(s.parent, s.qualname, "contains", s.line)
+        for rel, sites in (("calls", s.calls), ("references", s.refs)):
+            for parts, line in sites:
+                t = code_target(r.resolve_expr(parts, s.qualname))
+                # Calls come first, so a call edge supersedes a reference edge between the same pair.
+                if t and not (rel == "references" and (t == s.qualname or (s.qualname, t, "calls") in edges)):
+                    add(s.qualname, t, rel, line)
+        for parts, line in s.decorators:
+            t = code_target(r.resolve_expr(parts, s.parent or s.qualname))
+            if t:
+                add(s.qualname, t, "decorated_by", line)
+        if s.kind == "class":
+            for b in r.bases(s.qualname):
+                add(s.qualname, b, "inherits", s.line)
+        if s.kind == "method":
+            for base in r.mro(s.parent)[1:]:
+                hit = [p for k, p in scopes[base].bindings.get(s.name, []) if k == "def"]
+                if hit:
+                    add(s.qualname, hit[-1], "overrides", s.line)
+                    break
+        for dotted, level, line in s.imports:   # only modules have imports
+            target = r.import_target(dotted, level, s) or ""
+            if target.startswith("ext:"):
+                t = target if target != "ext:__future__" else None
+            else:   # `from pkg import CONSTANT` names no definition: fall back to the module
+                ref = r.resolve_qualname(target)
+                t = ref[1] if ref and ref[0] == "sym" else r.module_prefix(target)
+            if t and t != s.qualname:
+                add(s.qualname, t, "imports", line)
+
+    nodes = [_node(s) for s in scopes.values()]
+    externals = sorted({dst for _, dst, _ in edges if dst.startswith("ext:")})
+    nodes += [{"id": e, "label": e[4:], "kind": "external"} for e in externals]
+    return {"nodes": nodes, "edges": list(edges.values()), "errors": errors}
+
+
+def _node(s: Scope) -> dict:
+    n = {"id": s.qualname, "label": s.name, "kind": s.kind, "file": s.file, "line": s.line,
+         "end_line": s.end_line, "signature": s.signature, "doc": s.doc}
+    return {k: v for k, v in n.items() if v != ""}

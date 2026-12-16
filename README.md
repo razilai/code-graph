@@ -85,9 +85,11 @@ graphify/graph.py     build / load graph.json, name lookup, staleness check
 graphify/query.py     search, explain, call trees, affected, path, outline
 graphify/cli.py       command line
 tests/                fixture project covering the resolution rules
+tests/golden/         golden graph.json snapshots; .frozen-src/ is a frozen copy of the package
 ```
 
-Run the tests with `pytest`.
+Run the tests with `pytest`. The golden snapshots are only rewritten on request: after a deliberate
+change in extraction output, run `GRAPHIFY_UPDATE_GOLDEN=1 pytest -k golden` and review the diff.
 
 ## License
 

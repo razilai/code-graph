@@ -1,0 +1,840 @@
+{
+ "edges": [
+  {
+   "count": 1,
+   "line": 1,
+   "relation": "contains",
+   "source": "pkg.db",
+   "target": "pkg.db.Database"
+  },
+  {
+   "count": 1,
+   "line": 1,
+   "relation": "contains",
+   "source": "pkg.models",
+   "target": "pkg.models.Base"
+  },
+  {
+   "count": 1,
+   "line": 1,
+   "relation": "contains",
+   "source": "pkg.scoping",
+   "target": "pkg.scoping.deco"
+  },
+  {
+   "count": 1,
+   "line": 1,
+   "relation": "contains",
+   "source": "src.nspkg.tool",
+   "target": "src.nspkg.tool.work"
+  },
+  {
+   "count": 1,
+   "line": 1,
+   "relation": "imports",
+   "source": "app",
+   "target": "ext:json"
+  },
+  {
+   "count": 1,
+   "line": 1,
+   "relation": "imports",
+   "source": "pkg",
+   "target": "pkg.models.User"
+  },
+  {
+   "count": 1,
+   "line": 1,
+   "relation": "imports",
+   "source": "pkg.service",
+   "target": "ext:typing"
+  },
+  {
+   "count": 1,
+   "line": 10,
+   "relation": "calls",
+   "source": "pkg.models.User.validate",
+   "target": "pkg.models.Base.validate"
+  },
+  {
+   "count": 1,
+   "line": 10,
+   "relation": "contains",
+   "source": "pkg.scoping",
+   "target": "pkg.scoping.wrap"
+  },
+  {
+   "count": 1,
+   "line": 11,
+   "relation": "contains",
+   "source": "pkg.service.Service",
+   "target": "pkg.service.Service.get"
+  },
+  {
+   "count": 1,
+   "line": 12,
+   "relation": "calls",
+   "source": "pkg.service.Service.get",
+   "target": "pkg.db.Database.query"
+  },
+  {
+   "count": 1,
+   "line": 13,
+   "relation": "calls",
+   "source": "pkg.service.Service.get",
+   "target": "pkg.models.User"
+  },
+  {
+   "count": 1,
+   "line": 13,
+   "relation": "decorated_by",
+   "source": "pkg.scoping.decorated",
+   "target": "pkg.scoping.deco"
+  },
+  {
+   "count": 1,
+   "line": 14,
+   "relation": "contains",
+   "source": "pkg.scoping",
+   "target": "pkg.scoping.decorated"
+  },
+  {
+   "count": 1,
+   "line": 15,
+   "relation": "contains",
+   "source": "pkg.service.Service",
+   "target": "pkg.service.Service.run"
+  },
+  {
+   "count": 1,
+   "line": 16,
+   "relation": "calls",
+   "source": "pkg.service.Service.run",
+   "target": "pkg.service.Service.get"
+  },
+  {
+   "count": 1,
+   "line": 17,
+   "relation": "calls",
+   "source": "pkg.service.Service.run",
+   "target": "pkg.models.Base.save"
+  },
+  {
+   "count": 1,
+   "line": 17,
+   "relation": "decorated_by",
+   "source": "pkg.scoping.registered",
+   "target": "pkg.scoping.register"
+  },
+  {
+   "count": 1,
+   "line": 18,
+   "relation": "calls",
+   "source": "pkg.service.Service.run",
+   "target": "pkg.service.helper"
+  },
+  {
+   "count": 1,
+   "line": 18,
+   "relation": "contains",
+   "source": "pkg.scoping",
+   "target": "pkg.scoping.registered"
+  },
+  {
+   "count": 1,
+   "line": 18,
+   "relation": "references",
+   "source": "pkg.service.Service.run",
+   "target": "pkg.service.Service.handle"
+  },
+  {
+   "count": 1,
+   "line": 19,
+   "relation": "calls",
+   "source": "pkg.service.Service.run",
+   "target": "pkg.db.Database.query"
+  },
+  {
+   "count": 1,
+   "line": 2,
+   "relation": "contains",
+   "source": "pkg.db.Database",
+   "target": "pkg.db.Database.query"
+  },
+  {
+   "count": 1,
+   "line": 2,
+   "relation": "contains",
+   "source": "pkg.models.Base",
+   "target": "pkg.models.Base.save"
+  },
+  {
+   "count": 1,
+   "line": 2,
+   "relation": "imports",
+   "source": "app",
+   "target": "src.nspkg.tool"
+  },
+  {
+   "count": 1,
+   "line": 2,
+   "relation": "imports",
+   "source": "pkg",
+   "target": "pkg.service"
+  },
+  {
+   "count": 1,
+   "line": 2,
+   "relation": "imports",
+   "source": "pkg.service",
+   "target": "pkg.models.User"
+  },
+  {
+   "count": 1,
+   "line": 21,
+   "relation": "contains",
+   "source": "pkg.scoping",
+   "target": "pkg.scoping.use_global"
+  },
+  {
+   "count": 1,
+   "line": 21,
+   "relation": "contains",
+   "source": "pkg.service.Service",
+   "target": "pkg.service.Service.handle"
+  },
+  {
+   "count": 1,
+   "line": 23,
+   "relation": "calls",
+   "source": "pkg.scoping.use_global",
+   "target": "pkg.scoping.wrap"
+  },
+  {
+   "count": 1,
+   "line": 24,
+   "relation": "calls",
+   "source": "pkg.scoping.use_global",
+   "target": "pkg.scoping.helper"
+  },
+  {
+   "count": 1,
+   "line": 24,
+   "relation": "contains",
+   "source": "pkg.service",
+   "target": "pkg.service.helper"
+  },
+  {
+   "count": 1,
+   "line": 26,
+   "relation": "contains",
+   "source": "pkg.scoping",
+   "target": "pkg.scoping.outer"
+  },
+  {
+   "count": 1,
+   "line": 27,
+   "relation": "contains",
+   "source": "pkg.scoping.outer",
+   "target": "pkg.scoping.outer.cb"
+  },
+  {
+   "count": 1,
+   "line": 27,
+   "relation": "contains",
+   "source": "pkg.service",
+   "target": "pkg.service.make"
+  },
+  {
+   "count": 1,
+   "line": 28,
+   "relation": "calls",
+   "source": "pkg.service.make",
+   "target": "pkg.service.Service"
+  },
+  {
+   "count": 1,
+   "line": 3,
+   "relation": "calls",
+   "source": "pkg.models.Base.save",
+   "target": "pkg.models.Base.validate"
+  },
+  {
+   "count": 1,
+   "line": 3,
+   "relation": "imports",
+   "source": "app",
+   "target": "pkg.models.User"
+  },
+  {
+   "count": 1,
+   "line": 3,
+   "relation": "imports",
+   "source": "app",
+   "target": "pkg.service.helper"
+  },
+  {
+   "count": 1,
+   "line": 3,
+   "relation": "imports",
+   "source": "pkg.service",
+   "target": "pkg.db.Database"
+  },
+  {
+   "count": 1,
+   "line": 30,
+   "relation": "contains",
+   "source": "pkg.scoping.outer",
+   "target": "pkg.scoping.outer.inner"
+  },
+  {
+   "count": 1,
+   "line": 30,
+   "relation": "contains",
+   "source": "pkg.service",
+   "target": "pkg.service.main"
+  },
+  {
+   "count": 1,
+   "line": 31,
+   "relation": "calls",
+   "source": "pkg.service.main",
+   "target": "pkg.service.Service.run"
+  },
+  {
+   "count": 1,
+   "line": 31,
+   "relation": "calls",
+   "source": "pkg.service.main",
+   "target": "pkg.service.make"
+  },
+  {
+   "count": 1,
+   "line": 32,
+   "relation": "calls",
+   "source": "pkg.scoping.outer.inner",
+   "target": "pkg.scoping.wrap"
+  },
+  {
+   "count": 1,
+   "line": 32,
+   "relation": "references",
+   "source": "pkg.service.main",
+   "target": "pkg.service.Service"
+  },
+  {
+   "count": 1,
+   "line": 33,
+   "relation": "calls",
+   "source": "pkg.scoping.outer.inner",
+   "target": "pkg.scoping.outer.cb"
+  },
+  {
+   "count": 1,
+   "line": 33,
+   "relation": "calls",
+   "source": "pkg.service.main",
+   "target": "pkg.service.Service.handle"
+  },
+  {
+   "count": 1,
+   "line": 35,
+   "relation": "contains",
+   "source": "pkg.scoping",
+   "target": "pkg.scoping.Point"
+  },
+  {
+   "count": 1,
+   "line": 35,
+   "relation": "contains",
+   "source": "pkg.service.main",
+   "target": "pkg.service.main.inner"
+  },
+  {
+   "count": 1,
+   "line": 36,
+   "relation": "calls",
+   "source": "pkg.service.main.inner",
+   "target": "pkg.service.helper"
+  },
+  {
+   "count": 1,
+   "line": 36,
+   "relation": "references",
+   "source": "pkg.service.main.inner",
+   "target": "pkg.service.main"
+  },
+  {
+   "count": 1,
+   "line": 38,
+   "relation": "contains",
+   "source": "pkg.scoping",
+   "target": "pkg.scoping.handle"
+  },
+  {
+   "count": 1,
+   "line": 38,
+   "relation": "contains",
+   "source": "pkg.service",
+   "target": "pkg.service.shadow"
+  },
+  {
+   "count": 1,
+   "line": 4,
+   "relation": "contains",
+   "source": "pkg.scoping",
+   "target": "pkg.scoping.register"
+  },
+  {
+   "count": 1,
+   "line": 4,
+   "relation": "imports",
+   "source": "pkg.service",
+   "target": "pkg.db"
+  },
+  {
+   "count": 1,
+   "line": 5,
+   "relation": "calls",
+   "source": "app",
+   "target": "src.nspkg.tool.work"
+  },
+  {
+   "count": 1,
+   "line": 5,
+   "relation": "contains",
+   "source": "pkg.models.Base",
+   "target": "pkg.models.Base.validate"
+  },
+  {
+   "count": 1,
+   "line": 5,
+   "relation": "references",
+   "source": "pkg.scoping.register",
+   "target": "pkg.scoping.deco"
+  },
+  {
+   "count": 1,
+   "line": 6,
+   "relation": "calls",
+   "source": "app",
+   "target": "pkg.models.Base.save"
+  },
+  {
+   "count": 1,
+   "line": 6,
+   "relation": "calls",
+   "source": "app",
+   "target": "pkg.models.User"
+  },
+  {
+   "count": 1,
+   "line": 6,
+   "relation": "contains",
+   "source": "pkg.service",
+   "target": "pkg.service.Service"
+  },
+  {
+   "count": 1,
+   "line": 7,
+   "relation": "calls",
+   "source": "app",
+   "target": "pkg.service.helper"
+  },
+  {
+   "count": 1,
+   "line": 7,
+   "relation": "contains",
+   "source": "pkg.scoping",
+   "target": "pkg.scoping.helper"
+  },
+  {
+   "count": 1,
+   "line": 7,
+   "relation": "contains",
+   "source": "pkg.service.Service",
+   "target": "pkg.service.Service.__init__"
+  },
+  {
+   "count": 1,
+   "line": 8,
+   "relation": "contains",
+   "source": "pkg.models",
+   "target": "pkg.models.User"
+  },
+  {
+   "count": 1,
+   "line": 8,
+   "relation": "inherits",
+   "source": "pkg.models.User",
+   "target": "pkg.models.Base"
+  },
+  {
+   "count": 1,
+   "line": 9,
+   "relation": "calls",
+   "source": "pkg.service.Service.__init__",
+   "target": "pkg.db.Database"
+  },
+  {
+   "count": 1,
+   "line": 9,
+   "relation": "contains",
+   "source": "pkg.models.User",
+   "target": "pkg.models.User.validate"
+  },
+  {
+   "count": 1,
+   "line": 9,
+   "relation": "overrides",
+   "source": "pkg.models.User.validate",
+   "target": "pkg.models.Base.validate"
+  },
+  {
+   "count": 2,
+   "line": 40,
+   "relation": "references",
+   "source": "pkg.scoping.handle",
+   "target": "pkg.scoping.Point"
+  }
+ ],
+ "errors": [],
+ "nodes": [
+  {
+   "end_line": 7,
+   "file": "app.py",
+   "id": "app",
+   "kind": "module",
+   "label": "app",
+   "line": 1
+  },
+  {
+   "id": "ext:json",
+   "kind": "external",
+   "label": "json"
+  },
+  {
+   "id": "ext:typing",
+   "kind": "external",
+   "label": "typing"
+  },
+  {
+   "end_line": 2,
+   "file": "pkg/__init__.py",
+   "id": "pkg",
+   "kind": "module",
+   "label": "pkg",
+   "line": 1
+  },
+  {
+   "end_line": 3,
+   "file": "pkg/db.py",
+   "id": "pkg.db",
+   "kind": "module",
+   "label": "db",
+   "line": 1
+  },
+  {
+   "end_line": 3,
+   "file": "pkg/db.py",
+   "id": "pkg.db.Database",
+   "kind": "class",
+   "label": "Database",
+   "line": 1,
+   "signature": "class Database"
+  },
+  {
+   "end_line": 3,
+   "file": "pkg/db.py",
+   "id": "pkg.db.Database.query",
+   "kind": "method",
+   "label": "query",
+   "line": 2,
+   "signature": "def query(self, sql)"
+  },
+  {
+   "end_line": 10,
+   "file": "pkg/models.py",
+   "id": "pkg.models",
+   "kind": "module",
+   "label": "models",
+   "line": 1
+  },
+  {
+   "end_line": 6,
+   "file": "pkg/models.py",
+   "id": "pkg.models.Base",
+   "kind": "class",
+   "label": "Base",
+   "line": 1,
+   "signature": "class Base"
+  },
+  {
+   "end_line": 3,
+   "file": "pkg/models.py",
+   "id": "pkg.models.Base.save",
+   "kind": "method",
+   "label": "save",
+   "line": 2,
+   "signature": "def save(self)"
+  },
+  {
+   "end_line": 6,
+   "file": "pkg/models.py",
+   "id": "pkg.models.Base.validate",
+   "kind": "method",
+   "label": "validate",
+   "line": 5,
+   "signature": "def validate(self)"
+  },
+  {
+   "end_line": 10,
+   "file": "pkg/models.py",
+   "id": "pkg.models.User",
+   "kind": "class",
+   "label": "User",
+   "line": 8,
+   "signature": "class User(Base)"
+  },
+  {
+   "end_line": 10,
+   "file": "pkg/models.py",
+   "id": "pkg.models.User.validate",
+   "kind": "method",
+   "label": "validate",
+   "line": 9,
+   "signature": "def validate(self)"
+  },
+  {
+   "end_line": 49,
+   "file": "pkg/scoping.py",
+   "id": "pkg.scoping",
+   "kind": "module",
+   "label": "scoping",
+   "line": 1
+  },
+  {
+   "end_line": 36,
+   "file": "pkg/scoping.py",
+   "id": "pkg.scoping.Point",
+   "kind": "class",
+   "label": "Point",
+   "line": 35,
+   "signature": "class Point"
+  },
+  {
+   "end_line": 2,
+   "file": "pkg/scoping.py",
+   "id": "pkg.scoping.deco",
+   "kind": "function",
+   "label": "deco",
+   "line": 1,
+   "signature": "def deco(f)"
+  },
+  {
+   "end_line": 15,
+   "file": "pkg/scoping.py",
+   "id": "pkg.scoping.decorated",
+   "kind": "function",
+   "label": "decorated",
+   "line": 14,
+   "signature": "def decorated()"
+  },
+  {
+   "end_line": 49,
+   "file": "pkg/scoping.py",
+   "id": "pkg.scoping.handle",
+   "kind": "function",
+   "label": "handle",
+   "line": 38,
+   "signature": "def handle(evt)"
+  },
+  {
+   "end_line": 8,
+   "file": "pkg/scoping.py",
+   "id": "pkg.scoping.helper",
+   "kind": "function",
+   "label": "helper",
+   "line": 7,
+   "signature": "def helper()"
+  },
+  {
+   "end_line": 33,
+   "file": "pkg/scoping.py",
+   "id": "pkg.scoping.outer",
+   "kind": "function",
+   "label": "outer",
+   "line": 26,
+   "signature": "def outer()"
+  },
+  {
+   "end_line": 28,
+   "file": "pkg/scoping.py",
+   "id": "pkg.scoping.outer.cb",
+   "kind": "function",
+   "label": "cb",
+   "line": 27,
+   "signature": "def cb()"
+  },
+  {
+   "end_line": 33,
+   "file": "pkg/scoping.py",
+   "id": "pkg.scoping.outer.inner",
+   "kind": "function",
+   "label": "inner",
+   "line": 30,
+   "signature": "def inner()"
+  },
+  {
+   "end_line": 5,
+   "file": "pkg/scoping.py",
+   "id": "pkg.scoping.register",
+   "kind": "function",
+   "label": "register",
+   "line": 4,
+   "signature": "def register(name)"
+  },
+  {
+   "end_line": 19,
+   "file": "pkg/scoping.py",
+   "id": "pkg.scoping.registered",
+   "kind": "function",
+   "label": "registered",
+   "line": 18,
+   "signature": "def registered()"
+  },
+  {
+   "end_line": 24,
+   "file": "pkg/scoping.py",
+   "id": "pkg.scoping.use_global",
+   "kind": "function",
+   "label": "use_global",
+   "line": 21,
+   "signature": "def use_global()"
+  },
+  {
+   "end_line": 11,
+   "file": "pkg/scoping.py",
+   "id": "pkg.scoping.wrap",
+   "kind": "function",
+   "label": "wrap",
+   "line": 10,
+   "signature": "def wrap(f)"
+  },
+  {
+   "end_line": 41,
+   "file": "pkg/service.py",
+   "id": "pkg.service",
+   "kind": "module",
+   "label": "service",
+   "line": 1
+  },
+  {
+   "end_line": 22,
+   "file": "pkg/service.py",
+   "id": "pkg.service.Service",
+   "kind": "class",
+   "label": "Service",
+   "line": 6,
+   "signature": "class Service"
+  },
+  {
+   "end_line": 9,
+   "file": "pkg/service.py",
+   "id": "pkg.service.Service.__init__",
+   "kind": "method",
+   "label": "__init__",
+   "line": 7,
+   "signature": "def __init__(self, db: Database)"
+  },
+  {
+   "end_line": 13,
+   "file": "pkg/service.py",
+   "id": "pkg.service.Service.get",
+   "kind": "method",
+   "label": "get",
+   "line": 11,
+   "signature": "def get(self) -> User"
+  },
+  {
+   "end_line": 22,
+   "file": "pkg/service.py",
+   "id": "pkg.service.Service.handle",
+   "kind": "method",
+   "label": "handle",
+   "line": 21,
+   "signature": "def handle(self)"
+  },
+  {
+   "end_line": 19,
+   "file": "pkg/service.py",
+   "id": "pkg.service.Service.run",
+   "kind": "method",
+   "label": "run",
+   "line": 15,
+   "signature": "def run(self)"
+  },
+  {
+   "end_line": 25,
+   "file": "pkg/service.py",
+   "id": "pkg.service.helper",
+   "kind": "function",
+   "label": "helper",
+   "line": 24,
+   "signature": "def helper(cb)"
+  },
+  {
+   "end_line": 36,
+   "file": "pkg/service.py",
+   "id": "pkg.service.main",
+   "kind": "function",
+   "label": "main",
+   "line": 30,
+   "signature": "def main()"
+  },
+  {
+   "end_line": 36,
+   "file": "pkg/service.py",
+   "id": "pkg.service.main.inner",
+   "kind": "function",
+   "label": "inner",
+   "line": 35,
+   "signature": "def inner()"
+  },
+  {
+   "end_line": 28,
+   "file": "pkg/service.py",
+   "id": "pkg.service.make",
+   "kind": "function",
+   "label": "make",
+   "line": 27,
+   "signature": "def make() -> 'Service'"
+  },
+  {
+   "end_line": 41,
+   "file": "pkg/service.py",
+   "id": "pkg.service.shadow",
+   "kind": "function",
+   "label": "shadow",
+   "line": 38,
+   "signature": "def shadow()"
+  },
+  {
+   "end_line": 2,
+   "file": "src/nspkg/tool.py",
+   "id": "src.nspkg.tool",
+   "kind": "module",
+   "label": "tool",
+   "line": 1
+  },
+  {
+   "end_line": 2,
+   "file": "src/nspkg/tool.py",
+   "id": "src.nspkg.tool.work",
+   "kind": "function",
+   "label": "work",
+   "line": 1,
+   "signature": "def work()"
+  }
+ ]
+}
