@@ -26,10 +26,10 @@ OUT = Direction.OUT
 IN = Direction.IN
 
 
-def build(root: Path, out_dir: Path | None = None, *, graph_file: Path | None = None) -> tuple[Path, dict]:
-    """Extract root and write it to graph_file, else <out_dir or root/graphify-out>/graph.json."""
+def build(root: Path, graph_file: Path | None = None) -> tuple[Path, dict]:
+    """Extract root and write it to graph_file (default root/graphify-out/graph.json)."""
     root = root.resolve()
-    path = (graph_file or (out_dir or root / GRAPH_DIR) / GRAPH_FILE).resolve()
+    path = (graph_file or root / GRAPH_DIR / GRAPH_FILE).resolve()
     files = collect_files(root)
     data = extract(root, files)
     data["meta"] = {
@@ -67,10 +67,9 @@ def find_graph(start: Path) -> Path | None:
 class OpenError(Exception):
     """A graph could not be opened. `path` is the graph file concerned (None if none was found)."""
 
-    def __init__(self, path: Path | None, detail: str = ""):
-        super().__init__(f"{path}: {detail}" if detail else str(path))
+    def __init__(self, path: Path | None):
+        super().__init__(str(path))
         self.path = path
-        self.detail = detail
 
 
 class NoGraph(OpenError):
@@ -79,6 +78,13 @@ class NoGraph(OpenError):
 
 class Unreadable(OpenError):
     """The graph file could not be read or is not valid JSON; `detail` says why."""
+
+    def __init__(self, path: Path, detail: str):
+        super().__init__(path)
+        self.detail = detail
+
+    def __str__(self) -> str:
+        return f"{self.path}: {self.detail}"
 
 
 class ForeignGraph(OpenError):
@@ -125,7 +131,7 @@ def open_graph(graph_file: Path | None = None, *, refresh: bool = True,
     elif meta["schema"] != SCHEMA or _stale_files(path, meta):
         if on_rebuild:
             on_rebuild(path)
-        data = build(_project_root(path, meta), graph_file=path)[1]
+        data = build(_project_root(path, meta), path)[1]
     return Graph(data)
 
 

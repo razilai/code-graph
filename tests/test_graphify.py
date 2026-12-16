@@ -192,7 +192,7 @@ def test_graph_matches_golden(tmp_path, name):
         write(root, FILES)
     else:
         root = FROZEN_SRC
-    _, data = build(root, tmp_path / "out")
+    _, data = build(root, tmp_path / "out" / "graph.json")
     golden = GOLDEN / f"{name}.json"
     if UPDATE_GOLDEN:
         golden.write_text(_snapshot(data))
@@ -608,7 +608,7 @@ def _rebuilds(path: Path, **kw) -> tuple[Graph, list[Path]]:
 def test_stale_custom_named_graph_is_rebuilt_in_place(tmp_path):
     write(tmp_path, {"m.py": "def f():\n    pass\n"})
     custom = tmp_path / "elsewhere" / "custom.json"
-    build(tmp_path, graph_file=custom)
+    build(tmp_path, custom)
     (tmp_path / "n.py").write_text("def g():\n    pass\n")
     g, seen = _rebuilds(custom)
     assert seen == [custom] and "n.g" in g.nodes
