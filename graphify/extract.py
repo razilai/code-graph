@@ -36,7 +36,9 @@ OUTPUT_DIRS = {"venv", "env", "build", "dist"}   # skipped unless they are packa
 # ("call", <parts>) for the result of a call, or "super()".
 Parts = tuple
 
+# The resolver's recursion budget, in steps (about 12 alias hops); private to _Resolver.
 _MAX_DEPTH = 24
+_BASES_DEPTH = 1   # where base-class expressions start counting (one step in, as always)
 
 
 # Bindings: what one statement binds a name to, as recorded by pass 1. A name may carry
@@ -564,11 +566,23 @@ def _unique(results: set) -> _Ref | None:
 
 
 class _Resolver:
+    """What names and expressions refer to. Callers pass an expression and a context, never a
+    depth: the recursion budget (_MAX_DEPTH) is kept by the private helpers, which each take the
+    depth they were reached at and memoize per depth (docs/adr/0001-per-depth-resolver-memo.md)."""
+
     def __init__(self, scopes: dict[str, Scope], index: _ModuleIndex):
         self.scopes = scopes
         self.index = index
         self._memo: dict[tuple, _Ref | None] = {}
         self._mro: dict[str, list[str]] = {}
+
+    def resolve_expr(self, parts: Parts, ctx: str) -> _Ref | None:
+        """What the expression parts, written in scope ctx, refers to."""
+        return self._expr(parts, ctx, 0)
+
+    def resolve_qualname(self, q: str) -> _Ref | None:
+        """What the absolute dotted name q (in module-id space, or 'ext:<pkg>') refers to."""
+        return self._qualname(q, 0)
 
     def module_of(self, qn: str) -> Scope:
         s = self.scopes[qn]
@@ -644,7 +658,7 @@ class _Resolver:
                 return head
         return None
 
-    def resolve_qualname(self, q: str, depth: int = 0) -> _Ref | None:
+    def _qualname(self, q: str, depth: int) -> _Ref | None:
         if q.startswith(EXTERNAL_PREFIX):
             return _Ext(q.removeprefix(EXTERNAL_PREFIX))
         if depth > _MAX_DEPTH:
@@ -654,23 +668,23 @@ class _Resolver:
             head = self.module_prefix(q)
             ref: _Ref | None = _Sym(head) if head else None
             for attr in q.removeprefix(head or "").split(".")[1:]:
-                ref = self.member(ref, attr, depth + 1) if ref else None
+                ref = self._member(ref, attr, depth + 1) if ref else None
             self._memo[key] = ref
         return self._memo[key]
 
-    def star_member(self, mod: Scope, name: str, depth: int) -> _Ref | None:
+    def _star_member(self, mod: Scope, name: str, depth: int) -> _Ref | None:
         """name as found through mod's `from X import *` imports."""
         for dotted, level in mod.star_imports:
             target = self.import_target(dotted, level, mod)
-            base = self.resolve_qualname(target, depth + 1) if target else None
-            hit = self.member(base, name, depth + 1) if base and base != _Sym(mod.qualname) else None
+            base = self._qualname(target, depth + 1) if target else None
+            hit = self._member(base, name, depth + 1) if base and base != _Sym(mod.qualname) else None
             if hit:
                 return hit
         return None
 
     # names ------------------------------------------------------------------
 
-    def lookup(self, name: str, ctx: str, depth: int) -> _Ref | None:
+    def _lookup(self, name: str, ctx: str, depth: int) -> _Ref | None:
         qn: str | None = ctx
         first = True
         while qn is not None:
@@ -687,16 +701,16 @@ class _Resolver:
                 qn = sc.parent
                 continue
             if name in sc.bindings:
-                return self.resolve_bindings(sc.bindings[name], qn, depth)
+                return self._bindings(sc.bindings[name], qn, depth)
             if sc.kind == Kind.MODULE:
-                return self.star_member(sc, name, depth)
+                return self._star_member(sc, name, depth)
             qn = sc.parent
         return None
 
-    def resolve_bindings(self, bindings: list[_Binding], ctx: str, depth: int) -> _Ref | None:
-        return _unique({self.resolve_binding(b, ctx, depth) for b in bindings if not isinstance(b, _NoneValue)})
+    def _bindings(self, bindings: list[_Binding], ctx: str, depth: int) -> _Ref | None:
+        return _unique({self._binding(b, ctx, depth) for b in bindings if not isinstance(b, _NoneValue)})
 
-    def resolve_binding(self, binding: _Binding, ctx: str, depth: int) -> _Ref | None:
+    def _binding(self, binding: _Binding, ctx: str, depth: int) -> _Ref | None:
         match binding:
             case _Def(qualname):
                 return _Sym(qualname)
@@ -707,16 +721,16 @@ class _Resolver:
                 target = self.import_target(dotted, level, importer)
                 if target and target.startswith(EXTERNAL_PREFIX) and dotted in self.index.prefixes:
                     return _Ns(dotted, importer.qualname)
-                return self.resolve_qualname(target, depth + 1) if target else None
+                return self._qualname(target, depth + 1) if target else None
             case _Value(parts):
-                return self.resolve_expr(parts, ctx, depth + 1)
+                return self._expr(parts, ctx, depth + 1)
             case _Ann(parts):
-                return self.instance(self.resolve_expr(parts, ctx, depth + 1))
+                return self.instance(self._expr(parts, ctx, depth + 1))
         return None
 
-    def resolve_expr(self, parts: Parts, ctx: str, depth: int = 0) -> _Ref | None:
+    def _expr(self, parts: Parts, ctx: str, depth: int) -> _Ref | None:
         # Memoized per depth: every recursive step goes one level deeper, so _MAX_DEPTH ends
-        # cycles, and a result never depends on which lookup happened to run first.
+        # cycles, and a result never depends on which lookup happened to run first (ADR 0001).
         if depth > _MAX_DEPTH:
             return None
         key = (parts, ctx, depth)
@@ -724,22 +738,22 @@ class _Resolver:
             return self._memo[key]
         head = parts[0]
         if isinstance(head, tuple):
-            ref = self.call_result(self.resolve_expr(head[1], ctx, depth + 1), depth)
+            ref = self._call_result(self._expr(head[1], ctx, depth + 1), depth)
         elif head == "super()":
             s = self.scopes[ctx]
             ref = _Super(s.parent) if s.kind == Kind.METHOD else None
         else:
-            ref = self.lookup(head, ctx, depth + 1)
+            ref = self._lookup(head, ctx, depth + 1)
         for attr in parts[1:]:
-            ref = self.member(ref, attr, depth + 1) if ref else None
+            ref = self._member(ref, attr, depth + 1) if ref else None
         self._memo[key] = ref
         return ref
 
-    def call_result(self, ref: _Ref | None, depth: int) -> _Inst | None:
+    def _call_result(self, ref: _Ref | None, depth: int) -> _Inst | None:
         """Calling a class gives an instance of it; calling a function, its annotated return class."""
         s = self.symbol(ref)
         if s and s.returns:
-            return self.instance(self.resolve_expr(s.returns, s.qualname, depth + 1))
+            return self.instance(self._expr(s.returns, s.qualname, depth + 1))
         return self.instance(ref)
 
     # members ----------------------------------------------------------------
@@ -758,41 +772,43 @@ class _Resolver:
 
     def bases(self, cls: str) -> list[str]:
         s = self.scopes[cls]
-        found = (self.class_of(self.resolve_expr(p, s.parent or cls, 1)) for p in s.bases)
+        # Bases resolve from a fixed depth, whoever asks: the MRO is cached per class, so it must
+        # not depend on how deep the first lookup that needed it was.
+        found = (self.class_of(self._expr(p, s.parent or cls, _BASES_DEPTH)) for p in s.bases)
         return [b for b in found if b and b != cls]
 
-    def class_member(self, classes: list[str], attr: str, depth: int) -> _Ref | None:
+    def _class_member(self, classes: list[str], attr: str, depth: int) -> _Ref | None:
         for c in classes:
             s = self.scopes[c]
             defined = _last_def(s.bindings.get(attr, []))
             if defined:
                 return _Sym(defined)
             if attr in s.attrs:
-                return _unique({self.resolve_binding(b, ctx, depth) for b, ctx in s.attrs[attr]})
+                return _unique({self._binding(b, ctx, depth) for b, ctx in s.attrs[attr]})
         return None
 
-    def member(self, ref: _Ref, attr: str, depth: int) -> _Ref | None:
+    def _member(self, ref: _Ref, attr: str, depth: int) -> _Ref | None:
         if depth > _MAX_DEPTH:
             return None
         match ref:
             case _Ext():
                 return None
             case _Ns(dotted, importer):   # namespace package (directory without __init__.py)
-                return self.resolve_binding(_Import(f"{dotted}.{attr}", 0), importer, depth + 1)
+                return self._binding(_Import(f"{dotted}.{attr}", 0), importer, depth + 1)
             case _Super(cls):
-                return self.class_member(self.mro(cls)[1:], attr, depth)
+                return self._class_member(self.mro(cls)[1:], attr, depth)
             case _Inst(cls):
-                return self.class_member(self.mro(cls), attr, depth)
+                return self._class_member(self.mro(cls), attr, depth)
         s = self.symbol(ref)
         if s.kind == Kind.CLASS:
-            return self.class_member(self.mro(s.qualname), attr, depth)
+            return self._class_member(self.mro(s.qualname), attr, depth)
         if s.kind != Kind.MODULE:
             return None
         if attr in s.bindings:
-            return self.resolve_bindings(s.bindings[attr], s.qualname, depth + 1)
+            return self._bindings(s.bindings[attr], s.qualname, depth + 1)
         if self.is_module(f"{s.qualname}.{attr}"):
             return _Sym(f"{s.qualname}.{attr}")
-        return self.star_member(s, attr, depth)
+        return self._star_member(s, attr, depth)
 
 
 # --------------------------------------------------------------------------- driver
