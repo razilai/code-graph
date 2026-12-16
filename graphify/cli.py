@@ -8,6 +8,7 @@ from pathlib import Path
 
 from graphify import query as Q
 from graphify.graph import ForeignGraph, Graph, NoGraph, OldSchema, Unreadable, build, open_graph
+from graphify.vocabulary import Kind
 
 
 def _load(args) -> Graph:
@@ -90,7 +91,7 @@ def main(argv: list[str] | None = None) -> None:
 
     o = sub.add_parser("outline", help="definitions in a file, with signatures and lines")
     o.add_argument("file")
-    o.set_defaults(run=lambda g, a: Q.outline(g, _one(g, a.file, "module")))
+    o.set_defaults(run=lambda g, a: Q.outline(g, _one(g, a.file, Kind.MODULE)))
 
     args = p.parse_args(argv)
     if args.run is None:
