@@ -8,7 +8,8 @@ import pytest
 from graphify import extract as X
 from graphify import query as Q
 from graphify.cli import main
-from graphify.graph import Graph, build, stale_files
+from graphify import graph as G
+from graphify.graph import Graph, build
 
 # Golden graph.json snapshots (meta excluded) for the FILES fixture project and for a frozen copy of
 # the package source in tests/golden/.frozen-src (a hidden dir, so neither pytest, the import system
@@ -387,49 +388,152 @@ def test_query_output_is_exact(fresh_project, monkeypatch, capsys, command):
     assert captured.out == textwrap.dedent(QUERY_OUTPUT[command]).lstrip("\n")
 
 
-def test_cli_and_auto_refresh(project, capsys, monkeypatch):
-    root, _ = project
-    monkeypatch.chdir(root)
-    main(["callers", "Database.query"])
-    assert "Service.get" in capsys.readouterr().out
+def _cli_graph(root: Path, case: str) -> Path:
+    """A graph file under root that makes the CLI hit `case`."""
+    write(root, {"m.py": "def f():\n    pass\n"})
+    path, data = build(root)
+    if case == "unreadable":
+        path.write_text("{not json")
+    elif case == "foreign":
+        path.write_text(json.dumps({"nodes": [], "edges": []}))
+    elif case == "old schema":
+        data["meta"]["schema"] = 0
+        path.write_text(json.dumps(data))
+    return path
 
-    (root / "pkg" / "extra.py").write_text("from pkg.db import Database\n\ndef q():\n    Database().query('z')\n")
-    assert stale_files(root / "graphify-out" / "graph.json", Graph.load(root / "graphify-out" / "graph.json").meta)
-    main(["callers", "Database.query"])
-    assert "pkg.extra.q" in capsys.readouterr().out
+
+CLI_OPEN_FAILURES = {
+    "unreadable": "graphify: cannot read {path}: Expecting property name enclosed in double quotes: "
+                  "line 1 column 2 (char 1)",
+    "foreign": "graphify: {path} was not written by graphify-lite. Run `graphify build DIR` to replace it, "
+               "or pass --graph.",
+    "old schema": "graphify: {path} uses an older graph format. Run `graphify build DIR` or drop --no-refresh.",
+}
 
 
-def test_old_graph_format_is_not_overwritten(tmp_path, monkeypatch):
-    out = tmp_path / "graphify-out"
-    out.mkdir()
-    write(tmp_path, {"m.py": "def f():\n    pass\n"})
+@pytest.mark.parametrize("case", CLI_OPEN_FAILURES)
+def test_cli_open_failure_messages(tmp_path, case):
+    path = _cli_graph(tmp_path, case)
+    with pytest.raises(SystemExit) as exc:
+        main(["--graph", str(path), "--no-refresh", "search", "f"])
+    assert exc.value.code == CLI_OPEN_FAILURES[case].format(path=path)
+
+
+def test_cli_no_graph_message(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    for data in ({"nodes": [], "edges": []}, {"nodes": [], "links": [], "graph": {}}):
-        text = json.dumps(data)
-        (out / "graph.json").write_text(text)
-        with pytest.raises(SystemExit) as exc:
-            main(["search", "f"])
-        assert "graphify build" in str(exc.value)
-        assert (out / "graph.json").read_text() == text
+    with pytest.raises(SystemExit) as exc:
+        main(["search", "f"])
+    assert exc.value.code == "graphify: no graphify-out/graph.json here or above. Run `graphify build [DIR]` first."
 
 
-def test_old_schema_is_rebuilt(tmp_path, monkeypatch, capsys):
+def test_cli_reports_rebuilding_on_stderr(tmp_path, monkeypatch, capsys):
+    _cli_graph(tmp_path, "old schema")
+    monkeypatch.chdir(tmp_path)
+    main(["search", "f"])
+    captured = capsys.readouterr()
+    assert captured.err == "graphify: graph is out of date, rebuilding...\n"
+    assert "m.f" in captured.out
+
+
+def _rebuilds(path: Path, **kw) -> tuple[Graph, list[Path]]:
+    """open_graph(path), plus the paths it reported rebuilding."""
+    seen: list[Path] = []
+    return G.open_graph(path, on_rebuild=seen.append, **kw), seen
+
+
+def test_stale_custom_named_graph_is_rebuilt_in_place(tmp_path):
+    write(tmp_path, {"m.py": "def f():\n    pass\n"})
+    custom = tmp_path / "elsewhere" / "custom.json"
+    build(tmp_path, graph_file=custom)
+    (tmp_path / "n.py").write_text("def g():\n    pass\n")
+    g, seen = _rebuilds(custom)
+    assert seen == [custom] and "n.g" in g.nodes
+    assert not (custom.parent / "graph.json").exists()
+    g, seen = _rebuilds(custom)
+    assert seen == [] and "n.g" in g.nodes
+
+
+def test_open_without_a_graph(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(G.NoGraph):
+        G.open_graph()
+    with pytest.raises(G.NoGraph) as exc:
+        G.open_graph(tmp_path / "missing.json")
+    assert exc.value.path == tmp_path / "missing.json"
+
+
+def test_open_finds_nearest_graph_above_cwd(tmp_path, monkeypatch):
+    write(tmp_path, {"pkg/m.py": "def f():\n    pass\n"})
+    build(tmp_path)
+    monkeypatch.chdir(tmp_path / "pkg")
+    assert "pkg.m.f" in G.open_graph().nodes
+
+
+def test_open_unreadable_graph(tmp_path):
+    path = tmp_path / "graph.json"
+    path.write_text("{not json")
+    with pytest.raises(G.Unreadable) as exc:
+        G.open_graph(path)
+    assert exc.value.path == path and exc.value.detail
+
+
+@pytest.mark.parametrize("data", [{"nodes": [], "edges": []}, {"nodes": [], "links": [], "graph": {}}, []])
+def test_open_foreign_graph_is_left_untouched(tmp_path, data):
+    write(tmp_path, {"m.py": "def f():\n    pass\n"})
+    path = tmp_path / "graphify-out" / "graph.json"
+    path.parent.mkdir()
+    path.write_text(text := json.dumps(data))
+    with pytest.raises(G.ForeignGraph) as exc:
+        G.open_graph(path)
+    assert exc.value.path == path
+    assert path.read_text() == text
+
+
+def test_open_old_schema(tmp_path):
     write(tmp_path, {"m.py": "def f():\n    pass\n"})
     path, data = build(tmp_path)
     data["meta"]["schema"] = 0
-    path.write_text(json.dumps(data))
-    monkeypatch.chdir(tmp_path)
-    main(["search", "f"])
-    assert "m.f" in capsys.readouterr().out
-    with pytest.raises(SystemExit):
-        path.write_text(json.dumps(data))
-        main(["--no-refresh", "search", "f"])
+    path.write_text(text := json.dumps(data))
+    with pytest.raises(G.OldSchema) as exc:
+        G.open_graph(path, refresh=False)
+    assert exc.value.path == path and path.read_text() == text
+    g, seen = _rebuilds(path)
+    assert seen == [path] and "m.f" in g.nodes
+    assert json.loads(path.read_text())["meta"]["schema"] == G.SCHEMA
+
+
+def _add(root: Path) -> None:
+    (root / "n.py").write_text("def g():\n    pass\n")
+
+
+def _edit(root: Path) -> None:
+    (root / "m.py").write_text("def g():\n    pass\n")
+    os.utime(root / "m.py", ns=(1, 1))  # a distinct mtime even on coarse filesystem clocks
+
+
+def _remove(root: Path) -> None:
+    (root / "m.py").unlink()
+
+
+@pytest.mark.parametrize("change, gone, new", [(_add, None, "n.g"), (_edit, "m.f", "m.g"), (_remove, "m.f", None)])
+def test_open_rebuilds_a_stale_graph(tmp_path, change, gone, new):
+    write(tmp_path, {"m.py": "def f():\n    pass\n", "keep.py": "def k():\n    pass\n"})
+    path, _ = build(tmp_path)
+    assert _rebuilds(path)[1] == []
+    change(tmp_path)
+    assert "m.f" in G.open_graph(path, refresh=False).nodes
+    g, seen = _rebuilds(path)
+    assert seen == [path]
+    assert gone not in g.nodes and (new is None or new in g.nodes) and "keep.k" in g.nodes
+    assert _rebuilds(path)[1] == []
 
 
 def test_update_alias_builds(tmp_path):
     write(tmp_path, {"m.py": "def f():\n    pass\n"})
     main(["update", str(tmp_path)])
     assert (tmp_path / "graphify-out" / "graph.json").is_file()
+    main(["build", str(tmp_path), "--out", str(tmp_path / "out")])
+    assert (tmp_path / "out" / "graph.json").is_file()
 
 
 def test_unparsable_file_is_skipped(tmp_path, monkeypatch):
