@@ -7,16 +7,17 @@ from collections import deque
 from collections.abc import Callable, Iterable
 
 from graphify.graph import Graph
+from graphify.vocabulary import Kind, Rel
 
 # relation -> (label for outgoing edges, label for incoming edges), in display order
 REL_LABELS = {
-    "contains": ("contains", "defined in"),
-    "inherits": ("inherits", "subclassed by"),
-    "overrides": ("overrides", "overridden by"),
-    "decorated_by": ("decorated by", "decorates"),
-    "calls": ("calls", "called by"),
-    "references": ("references", "referenced by"),
-    "imports": ("imports", "imported by"),
+    Rel.CONTAINS: ("contains", "defined in"),
+    Rel.INHERITS: ("inherits", "subclassed by"),
+    Rel.OVERRIDES: ("overrides", "overridden by"),
+    Rel.DECORATED_BY: ("decorated by", "decorates"),
+    Rel.CALLS: ("calls", "called by"),
+    Rel.REFERENCES: ("references", "referenced by"),
+    Rel.IMPORTS: ("imports", "imported by"),
 }
 
 _STOP = set("""a an and are as at be by can do does for from how i in is it of on or the
@@ -26,7 +27,7 @@ this to what when where which who why with use used uses using code function met
 def _where(n: dict) -> str:
     if not n.get("file"):
         return ""
-    if n["kind"] == "module":
+    if n["kind"] == Kind.MODULE:
         return n["file"]
     end = n.get("end_line")
     return f"{n['file']}:{n['line']}" + (f"-{end}" if end and end != n["line"] else "")
@@ -76,7 +77,7 @@ def search_scores(g: Graph, text: str) -> list[tuple[float, str]]:
             if t in doc:
                 s += 1
         if s:
-            if n["kind"] == "external":
+            if n["kind"] == Kind.EXTERNAL:
                 s *= 0.5
             scored.append((s * (1 + 0.15 * math.log1p(g.degree[nid])), nid))
     scored.sort(key=lambda x: (-x[0], x[1]))
@@ -90,7 +91,7 @@ def search(g: Graph, text: str, limit: int = 15) -> str:
     lines = []
     for _, nid in hits:
         n = g.nodes[nid]
-        extra = n.get("signature") if n["kind"] in ("function", "method") else n.get("doc")
+        extra = n.get("signature") if n["kind"] in (Kind.FUNCTION, Kind.METHOD) else n.get("doc")
         lines.append(node_line(g, nid) + (f"\n    {extra}" if extra else ""))
     return "\n".join(lines)
 
@@ -107,14 +108,14 @@ def _grouped(g: Graph, nid: str, limit: int) -> list[str]:
                 continue
             label = labels[0 if direction == "out" else 1]
             other = "target" if direction == "out" else "source"
-            if rel == "contains" and direction == "out":
+            if rel == Rel.CONTAINS and direction == "out":
                 es.sort(key=lambda e: g.nodes.get(e[other], {}).get("line", 0))
             else:
                 es.sort(key=lambda e: e[other])
             out.append(f"  {label} ({len(es)}):")
             for e in es[:limit]:
                 at = ""
-                if rel not in ("contains", "inherits") and g.nodes[e["source"]].get("file"):
+                if rel not in (Rel.CONTAINS, Rel.INHERITS) and g.nodes[e["source"]].get("file"):
                     at = f"  @{g.nodes[e['source']]['file']}:{e['line']}"
                     if e.get("count", 1) > 1:
                         at += f" (x{e['count']})"
@@ -137,7 +138,7 @@ def explain(g: Graph, nid: str, limit: int = 25) -> str:
 
 # --------------------------------------------------------------------------- traversal
 
-CALL_RELS = ("calls", "references")
+CALL_RELS = (Rel.CALLS, Rel.REFERENCES)
 
 
 def tree(g: Graph, nid: str, direction: str, rels: tuple[str, ...] = CALL_RELS, depth: int = 1,
@@ -153,7 +154,7 @@ def tree(g: Graph, nid: str, direction: str, rels: tuple[str, ...] = CALL_RELS, 
         for other, e in others:
             if len(lines) >= limit:
                 return
-            tag = "" if e["relation"] == "calls" else f" ({e['relation']})"
+            tag = "" if e["relation"] == Rel.CALLS else f" ({e['relation']})"
             if other in seen:
                 lines.append(f"{indent}{other}{tag}  (seen)")
                 continue
@@ -190,10 +191,10 @@ def affected(g: Graph, nid: str, depth: int = 3, limit: int = 300) -> str:
     """Everything that may break if nid changes: transitive callers, importers,
     subclasses, and callers of the base method nid overrides."""
     def dependents(cur: str) -> list[tuple[str, dict, str]]:
-        if cur != nid and g.nodes[cur]["kind"] == "module":   # a module importing X isn't a call path
+        if cur != nid and g.nodes[cur]["kind"] == Kind.MODULE:   # a module importing X isn't a call path
             return []
-        return ([(e["source"], e, e["relation"]) for e in g.inn[cur] if e["relation"] not in ("contains", "overrides")]
-                + [(e["target"], e, "overridden") for e in g.out[cur] if e["relation"] == "overrides"])
+        return ([(e["source"], e, e["relation"]) for e in g.inn[cur] if e["relation"] not in (Rel.CONTAINS, Rel.OVERRIDES)]
+                + [(e["target"], e, "overridden") for e in g.out[cur] if e["relation"] == Rel.OVERRIDES])
 
     hits = sorted((d, n, via) for n, (d, _, _, via) in _bfs(nid, dependents, depth).items() if n != nid)
     if not hits:
@@ -212,7 +213,7 @@ def path(g: Graph, src: str, dst: str, directed: bool = False) -> str:
         out = [(e["target"], e, "->") for e in g.out[cur]]
         if not directed:
             out += [(e["source"], e, "<-") for e in g.inn[cur]]
-        return [s for s in out if s[1]["relation"] != "contains"]
+        return [s for s in out if s[1]["relation"] != Rel.CONTAINS]
 
     found = _bfs(src, steps, goal=dst)
     if dst not in found:
@@ -235,7 +236,7 @@ def outline(g: Graph, module_id: str) -> str:
     lines = [node_line(g, module_id)]
     if mod.get("doc"):
         lines.append(f"  \"{mod['doc']}\"")
-    imports = sorted(e["target"] for e in g.out[module_id] if e["relation"] == "imports")
+    imports = sorted(e["target"] for e in g.out[module_id] if e["relation"] == Rel.IMPORTS)
     if imports:
         lines.append("  imports: " + ", ".join(imports))
     base_depth = module_id.count(".")

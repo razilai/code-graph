@@ -7,7 +7,7 @@ rules (local -> enclosing -> module -> imports) plus light type inference
 (`x = Foo()`, `x: Foo`, `self.x = Foo()`, return annotations, `super()`), then
 emits nodes and edges.
 
-Edge relations:
+Edge relations (names defined in graphify.vocabulary):
     contains      module/class/function -> the definition nested directly in it
     imports       module -> module or symbol it imports (or ext:<pkg> when external)
     calls         function/method/class/module -> function/method/class it calls
@@ -25,6 +25,8 @@ import warnings
 from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
+
+from graphify.vocabulary import EXTERNAL_PREFIX, Kind, Rel
 
 SKIP_DIRS = {"__pycache__", "node_modules", "site-packages", "graphify-out"}
 OUTPUT_DIRS = {"venv", "env", "build", "dist"}   # skipped unless they are packages
@@ -148,7 +150,7 @@ class _FileParser:
         self.scopes: dict[str, Scope] = {}
         end = max((getattr(n, "end_lineno", 1) or 1 for n in tree.body), default=1)
         self.module = self._add(Scope(
-            qualname=module_id, kind="module", name=module_id.rsplit(".", 1)[-1],
+            qualname=module_id, kind=Kind.MODULE, name=module_id.rsplit(".", 1)[-1],
             file=rel_file, line=1, end_line=end, doc=_first_line(ast.get_docstring(tree)),
             is_package=is_package,
         ))
@@ -265,14 +267,14 @@ class _FileParser:
                 p = expr_parts(value) if value is not None else None
                 entry = ("value", p) if p else ("unknown", None)
             scope.bindings[target.id].append(entry)
-            if scope.kind == "class":
+            if scope.kind == Kind.CLASS:
                 kind, parts = entry
                 if parts:
                     scope.attrs[target.id].append((kind, parts, scope.qualname))
             return
         if isinstance(target, ast.Attribute) and isinstance(target.value, ast.Name):
             # self.x = Foo()  /  self.x: Foo = ...  inside a method
-            selfb = scope.bindings.get(target.value.id) if scope.kind == "method" else None
+            selfb = scope.bindings.get(target.value.id) if scope.kind == Kind.METHOD else None
             if selfb and selfb[0][0] == "self" and selfb[0][1][0] == "inst" and value is not None:
                 cls = self.scopes[selfb[0][1][1]]
                 p = annotation_parts(value) if annotated else expr_parts(value)
@@ -298,7 +300,7 @@ class _FileParser:
         return names
 
     def visit_function(self, node: ast.FunctionDef | ast.AsyncFunctionDef, parent: Scope) -> None:
-        kind = "method" if parent.kind == "class" else "function"
+        kind = Kind.METHOD if parent.kind == Kind.CLASS else Kind.FUNCTION
         qn = f"{parent.qualname}.{node.name}"
         args = node.args
         sig = f"{'async ' if isinstance(node, ast.AsyncFunctionDef) else ''}def {node.name}({ast.unparse(args)})"
@@ -316,7 +318,7 @@ class _FileParser:
         params = [*args.posonlyargs, *args.args, *args.kwonlyargs]
         params += [a for a in (args.vararg, args.kwarg) if a is not None]
         role = None
-        if kind == "method" and "staticmethod" not in decos and (args.posonlyargs or args.args):
+        if kind == Kind.METHOD and "staticmethod" not in decos and (args.posonlyargs or args.args):
             role = "cls" if "classmethod" in decos or node.name in ("__new__", "__init_subclass__") else "inst"
         for i, a in enumerate(params):
             if i == 0 and role:
@@ -337,7 +339,7 @@ class _FileParser:
         bases = [p for p in (expr_parts(b) for b in node.bases) if p]
         sig = f"class {node.name}({', '.join(ast.unparse(b) for b in node.bases)})" if node.bases else f"class {node.name}"
         scope = self._add(Scope(
-            qualname=qn, kind="class", name=node.name, file=self.module.file, line=node.lineno,
+            qualname=qn, kind=Kind.CLASS, name=node.name, file=self.module.file, line=node.lineno,
             end_line=node.end_lineno or node.lineno, parent=parent.qualname,
             doc=_first_line(ast.get_docstring(node)), signature=_clip(sig), bases=bases,
         ))
@@ -452,11 +454,11 @@ class _Resolver:
 
     def is_module(self, qn: str) -> bool:
         s = self.scopes.get(qn)
-        return s is not None and s.kind == "module"
+        return s is not None and s.kind == Kind.MODULE
 
     def class_of(self, ref: tuple | None) -> str | None:
         """The class a ref names, if it is a class symbol."""
-        return ref[1] if ref and ref[0] == "sym" and self.scopes[ref[1]].kind == "class" else None
+        return ref[1] if ref and ref[0] == "sym" and self.scopes[ref[1]].kind == Kind.CLASS else None
 
     def instance(self, ref: tuple | None) -> tuple | None:
         cls = self.class_of(ref)
@@ -498,7 +500,7 @@ class _Resolver:
             mid = self.find_module(".".join(parts[:i]), importer)
             if mid:
                 return ".".join([mid, *parts[i:]])
-        return f"ext:{parts[0]}"
+        return EXTERNAL_PREFIX + parts[0]
 
     def module_prefix(self, q: str) -> str | None:
         """Longest dotted prefix of q that is a module."""
@@ -509,8 +511,8 @@ class _Resolver:
         return None
 
     def resolve_qualname(self, q: str, depth: int = 0) -> tuple | None:
-        if q.startswith("ext:"):
-            return ("ext", q[4:])
+        if q.startswith(EXTERNAL_PREFIX):
+            return ("ext", q.removeprefix(EXTERNAL_PREFIX))
         if depth > _MAX_DEPTH:
             return None
         key = ("qualname", q, depth)
@@ -539,11 +541,11 @@ class _Resolver:
         first = True
         while qn is not None:
             sc = self.scopes[qn]
-            if sc.kind == "class" and not first:
+            if sc.kind == Kind.CLASS and not first:
                 qn = sc.parent
                 continue
             first = False
-            how = sc.outer_names.get(name) if sc.kind != "module" else None
+            how = sc.outer_names.get(name) if sc.kind != Kind.MODULE else None
             if how == "global":
                 qn = self.module_of(qn).qualname
                 continue
@@ -552,7 +554,7 @@ class _Resolver:
                 continue
             if name in sc.bindings:
                 return self.resolve_bindings(sc.bindings[name], qn, depth)
-            if sc.kind == "module":
+            if sc.kind == Kind.MODULE:
                 return self.star_member(sc, name, depth)
             qn = sc.parent
         return None
@@ -570,7 +572,7 @@ class _Resolver:
             dotted, level = payload
             importer = self.module_of(ctx)
             target = self.import_target(dotted, level, importer)
-            if target and target.startswith("ext:") and dotted in self.index.prefixes:
+            if target and target.startswith(EXTERNAL_PREFIX) and dotted in self.index.prefixes:
                 return ("ns", (dotted, importer.qualname))
             return self.resolve_qualname(target, depth + 1) if target else None
         if kind == "value":
@@ -592,7 +594,7 @@ class _Resolver:
             ref = self.call_result(self.resolve_expr(head[1], ctx, depth + 1), depth)
         elif head == "super()":
             s = self.scopes[ctx]
-            ref = ("super", s.parent) if s.kind == "method" else None
+            ref = ("super", s.parent) if s.kind == Kind.METHOD else None
         else:
             ref = self.lookup(head, ctx, depth + 1)
         for attr in parts[1:]:
@@ -645,9 +647,9 @@ class _Resolver:
         if kind == "super":
             return self.class_member(self.mro(target)[1:], attr, depth)
         s = self.scopes[target]
-        if kind == "inst" or s.kind == "class":
+        if kind == "inst" or s.kind == Kind.CLASS:
             return self.class_member(self.mro(target), attr, depth)
-        if s.kind != "module":
+        if s.kind != Kind.MODULE:
             return None
         if attr in s.bindings:
             return self.resolve_bindings(s.bindings[attr], target, depth + 1)
@@ -695,43 +697,43 @@ def extract(root: Path, files: list[Path] | None = None) -> dict:
         e["count"] += 1
 
     def code_target(ref: tuple | None) -> str | None:
-        return ref[1] if ref and ref[0] == "sym" and scopes[ref[1]].kind != "module" else None
+        return ref[1] if ref and ref[0] == "sym" and scopes[ref[1]].kind != Kind.MODULE else None
 
     for s in scopes.values():
         if s.parent is not None:
-            add(s.parent, s.qualname, "contains", s.line)
-        for rel, sites in (("calls", s.calls), ("references", s.refs)):
+            add(s.parent, s.qualname, Rel.CONTAINS, s.line)
+        for rel, sites in ((Rel.CALLS, s.calls), (Rel.REFERENCES, s.refs)):
             for parts, line in sites:
                 t = code_target(r.resolve_expr(parts, s.qualname))
                 # Calls come first, so a call edge supersedes a reference edge between the same pair.
-                if t and not (rel == "references" and (t == s.qualname or (s.qualname, t, "calls") in edges)):
+                if t and not (rel == Rel.REFERENCES and (t == s.qualname or (s.qualname, t, Rel.CALLS) in edges)):
                     add(s.qualname, t, rel, line)
         for parts, line in s.decorators:
             t = code_target(r.resolve_expr(parts, s.parent or s.qualname))
             if t:
-                add(s.qualname, t, "decorated_by", line)
-        if s.kind == "class":
+                add(s.qualname, t, Rel.DECORATED_BY, line)
+        if s.kind == Kind.CLASS:
             for b in r.bases(s.qualname):
-                add(s.qualname, b, "inherits", s.line)
-        if s.kind == "method":
+                add(s.qualname, b, Rel.INHERITS, s.line)
+        if s.kind == Kind.METHOD:
             for base in r.mro(s.parent)[1:]:
                 hit = [p for k, p in scopes[base].bindings.get(s.name, []) if k == "def"]
                 if hit:
-                    add(s.qualname, hit[-1], "overrides", s.line)
+                    add(s.qualname, hit[-1], Rel.OVERRIDES, s.line)
                     break
         for dotted, level, line in s.imports:   # only modules have imports
             target = r.import_target(dotted, level, s) or ""
-            if target.startswith("ext:"):
-                t = target if target != "ext:__future__" else None
+            if target.startswith(EXTERNAL_PREFIX):
+                t = target if target != EXTERNAL_PREFIX + "__future__" else None
             else:   # `from pkg import CONSTANT` names no definition: fall back to the module
                 ref = r.resolve_qualname(target)
                 t = ref[1] if ref and ref[0] == "sym" else r.module_prefix(target)
             if t and t != s.qualname:
-                add(s.qualname, t, "imports", line)
+                add(s.qualname, t, Rel.IMPORTS, line)
 
     nodes = [_node(s) for s in scopes.values()]
-    externals = sorted({dst for _, dst, _ in edges if dst.startswith("ext:")})
-    nodes += [{"id": e, "label": e[4:], "kind": "external"} for e in externals]
+    externals = sorted({dst for _, dst, _ in edges if dst.startswith(EXTERNAL_PREFIX)})
+    nodes += [{"id": e, "label": e.removeprefix(EXTERNAL_PREFIX), "kind": Kind.EXTERNAL} for e in externals]
     return {"nodes": nodes, "edges": list(edges.values()), "errors": errors}
 
 

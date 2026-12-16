@@ -9,6 +9,7 @@ from graphify import extract as X
 from graphify import query as Q
 from graphify.cli import main
 from graphify.graph import Graph, build, stale_files
+from graphify.vocabulary import EXTERNAL_PREFIX, KINDS, RELATIONS, Kind, Rel
 
 # Golden graph.json snapshots (meta excluded) for the FILES fixture project and for a frozen copy of
 # the package source in tests/golden/.frozen-src (a hidden dir, so neither pytest, the import system
@@ -199,31 +200,31 @@ def test_graph_matches_golden(tmp_path, name):
 
 
 @pytest.mark.parametrize("src,rel,dst", [
-    ("pkg.models.Base.save", "calls", "pkg.models.Base.validate"),
-    ("pkg.models.User", "inherits", "pkg.models.Base"),
-    ("pkg.models.User.validate", "overrides", "pkg.models.Base.validate"),
-    ("pkg.models.User.validate", "calls", "pkg.models.Base.validate"),          # super()
-    ("pkg.service.Service.get", "calls", "pkg.db.Database.query"),             # self.db via annotated param
-    ("pkg.service.Service.get", "calls", "pkg.models.User"),
-    ("pkg.service.Service.run", "calls", "pkg.service.Service.get"),
-    ("pkg.service.Service.run", "calls", "pkg.models.Base.save"),              # return annotation + MRO
-    ("pkg.service.Service.run", "calls", "pkg.db.Database.query"),             # self.cache = dbmod.Database()
-    ("pkg.service.Service.run", "references", "pkg.service.Service.handle"),   # callback
-    ("pkg.service.main", "calls", "pkg.service.Service.run"),                  # make() -> "Service"
-    ("pkg.service.main", "calls", "pkg.service.Service.handle"),               # Optional[Service]
-    ("pkg.service.main.inner", "references", "pkg.service.main"),
-    ("pkg.service.main", "contains", "pkg.service.main.inner"),
-    ("app", "calls", "src.nspkg.tool.work"),                                   # namespace package
-    ("app", "calls", "pkg.models.Base.save"),                                  # re-exported class
-    ("app", "calls", "pkg.service.helper"),                                    # via star import in pkg
-    ("app", "imports", "pkg.models.User"),
-    ("app", "imports", "ext:json"),
-    ("pkg.service", "imports", "pkg.db.Database"),
-    ("pkg.scoping.decorated", "decorated_by", "pkg.scoping.deco"),
-    ("pkg.scoping.registered", "decorated_by", "pkg.scoping.register"),
-    ("pkg.scoping.use_global", "calls", "pkg.scoping.helper"),               # global
-    ("pkg.scoping.outer.inner", "calls", "pkg.scoping.outer.cb"),             # nonlocal
-    ("pkg.scoping.handle", "references", "pkg.scoping.Point"),                # match class pattern
+    ("pkg.models.Base.save", Rel.CALLS, "pkg.models.Base.validate"),
+    ("pkg.models.User", Rel.INHERITS, "pkg.models.Base"),
+    ("pkg.models.User.validate", Rel.OVERRIDES, "pkg.models.Base.validate"),
+    ("pkg.models.User.validate", Rel.CALLS, "pkg.models.Base.validate"),          # super()
+    ("pkg.service.Service.get", Rel.CALLS, "pkg.db.Database.query"),             # self.db via annotated param
+    ("pkg.service.Service.get", Rel.CALLS, "pkg.models.User"),
+    ("pkg.service.Service.run", Rel.CALLS, "pkg.service.Service.get"),
+    ("pkg.service.Service.run", Rel.CALLS, "pkg.models.Base.save"),              # return annotation + MRO
+    ("pkg.service.Service.run", Rel.CALLS, "pkg.db.Database.query"),             # self.cache = dbmod.Database()
+    ("pkg.service.Service.run", Rel.REFERENCES, "pkg.service.Service.handle"),   # callback
+    ("pkg.service.main", Rel.CALLS, "pkg.service.Service.run"),                  # make() -> "Service"
+    ("pkg.service.main", Rel.CALLS, "pkg.service.Service.handle"),               # Optional[Service]
+    ("pkg.service.main.inner", Rel.REFERENCES, "pkg.service.main"),
+    ("pkg.service.main", Rel.CONTAINS, "pkg.service.main.inner"),
+    ("app", Rel.CALLS, "src.nspkg.tool.work"),                                   # namespace package
+    ("app", Rel.CALLS, "pkg.models.Base.save"),                                  # re-exported class
+    ("app", Rel.CALLS, "pkg.service.helper"),                                    # via star import in pkg
+    ("app", Rel.IMPORTS, "pkg.models.User"),
+    ("app", Rel.IMPORTS, "ext:json"),
+    ("pkg.service", Rel.IMPORTS, "pkg.db.Database"),
+    ("pkg.scoping.decorated", Rel.DECORATED_BY, "pkg.scoping.deco"),
+    ("pkg.scoping.registered", Rel.DECORATED_BY, "pkg.scoping.register"),
+    ("pkg.scoping.use_global", Rel.CALLS, "pkg.scoping.helper"),               # global
+    ("pkg.scoping.outer.inner", Rel.CALLS, "pkg.scoping.outer.cb"),             # nonlocal
+    ("pkg.scoping.handle", Rel.REFERENCES, "pkg.scoping.Point"),                # match class pattern
 ])
 def test_edges(project, src, rel, dst):
     _, g = project
@@ -231,18 +232,28 @@ def test_edges(project, src, rel, dst):
 
 
 @pytest.mark.parametrize("src,rel,dst", [
-    ("pkg.scoping.handle", "calls", "pkg.scoping.helper"),     # captured by `Point(x=helper)`
-    ("pkg.scoping.handle", "calls", "pkg.scoping.deco"),       # captured by `**deco`
-    ("pkg.scoping.handle", "calls", "pkg.scoping.register"),   # captured by `case register`
+    ("pkg.scoping.handle", Rel.CALLS, "pkg.scoping.helper"),     # captured by `Point(x=helper)`
+    ("pkg.scoping.handle", Rel.CALLS, "pkg.scoping.deco"),       # captured by `**deco`
+    ("pkg.scoping.handle", Rel.CALLS, "pkg.scoping.register"),   # captured by `case register`
 ])
 def test_no_edge(project, src, rel, dst):
     _, g = project
     assert not has(g, src, rel, dst), Q.explain(g, src)
 
 
+def test_graph_speaks_only_the_vocabulary(project):
+    # The fixture exercises every relation and node kind, and nothing outside the vocabulary.
+    _, g = project
+    assert {e["relation"] for es in g.out.values() for e in es} == set(RELATIONS)
+    assert {n["kind"] for n in g.nodes.values()} == set(KINDS)
+    externals = {n for n, d in g.nodes.items() if d["kind"] == Kind.EXTERNAL}
+    assert externals and all(n.startswith(EXTERNAL_PREFIX) for n in externals)
+    assert not any(n.startswith(EXTERNAL_PREFIX) for n in g.nodes.keys() - externals)
+
+
 def test_shadowed_names_do_not_resolve(project):
     _, g = project
-    assert not any(e["relation"] == "calls" for e in g.out["pkg.service.shadow"])
+    assert not any(e["relation"] == Rel.CALLS for e in g.out["pkg.service.shadow"])
 
 
 def test_import_of_missing_submodule_does_not_recurse(tmp_path):
@@ -251,7 +262,7 @@ def test_import_of_missing_submodule_does_not_recurse(tmp_path):
     (tmp_path / "pkg" / "__init__.py").write_text("from . import missing\n")
     (tmp_path / "app.py").write_text("from pkg import missing\nmissing()\n")
     _, data = build(tmp_path)
-    assert not any(e["relation"] == "calls" for e in data["edges"])
+    assert not any(e["relation"] == Rel.CALLS for e in data["edges"])
 
 
 def test_resolve_names(project):
@@ -461,9 +472,9 @@ def test_resolution_does_not_depend_on_file_order(tmp_path, importer):
         importer: "from y import a15, a8\n\ndef h():\n    a15.go()\n\ndef k():\n    a8.go()\n",
     })
     mod = importer.removesuffix(".py")
-    assert has(g, "y.g", "calls", "y.Foo.go"), Q.explain(g, "y.g")
-    assert has(g, f"{mod}.k", "calls", "y.Foo.go"), Q.explain(g, f"{mod}.k")
-    assert not has(g, f"{mod}.h", "calls", "y.Foo.go"), Q.explain(g, f"{mod}.h")   # past the budget
+    assert has(g, "y.g", Rel.CALLS, "y.Foo.go"), Q.explain(g, "y.g")
+    assert has(g, f"{mod}.k", Rel.CALLS, "y.Foo.go"), Q.explain(g, f"{mod}.k")
+    assert not has(g, f"{mod}.h", Rel.CALLS, "y.Foo.go"), Q.explain(g, f"{mod}.h")   # past the budget
 
 
 # The resolver's recursion budget (_MAX_DEPTH) pinned as alias hops: a chain of 10 resolves inside its
@@ -471,7 +482,7 @@ def test_resolution_does_not_depend_on_file_order(tmp_path, importer):
 @pytest.mark.parametrize("hops,resolves", [(10, True), (11, False)])
 def test_alias_chain_budget_in_module(tmp_path, hops, resolves):
     g = make(tmp_path, {"y.py": _alias_chain(hops, use=hops)})
-    assert has(g, "y.g", "calls", "y.Foo.go") is resolves, Q.explain(g, "y.g")
+    assert has(g, "y.g", Rel.CALLS, "y.Foo.go") is resolves, Q.explain(g, "y.g")
 
 
 @pytest.mark.parametrize("hops,resolves", [(9, True), (10, False)])
@@ -480,7 +491,7 @@ def test_alias_chain_budget_through_import(tmp_path, hops, resolves):
         "y.py": _alias_chain(hops, use=0),
         "x.py": f"from y import a{hops}\n\ndef h():\n    a{hops}.go()\n",
     })
-    assert has(g, "x.h", "calls", "y.Foo.go") is resolves, Q.explain(g, "x.h")
+    assert has(g, "x.h", Rel.CALLS, "y.Foo.go") is resolves, Q.explain(g, "x.h")
 
 
 def test_relative_import_beyond_top_package(tmp_path):
@@ -489,8 +500,8 @@ def test_relative_import_beyond_top_package(tmp_path):
         "a/b/__init__.py": "",
         "a/b/c.py": "from .... import x\nfrom .. import b\n",
     })
-    assert not has(g, "a.b.c", "imports", "a")
-    assert has(g, "a.b.c", "imports", "a.b")
+    assert not has(g, "a.b.c", Rel.IMPORTS, "a")
+    assert has(g, "a.b.c", Rel.IMPORTS, "a.b")
 
 
 def test_class_and_function_with_same_name_stay_apart(tmp_path):
@@ -505,8 +516,8 @@ def test_class_and_function_with_same_name_stay_apart(tmp_path):
                 def inner():
                     pass
     """})
-    assert g.nodes["m.Foo"]["kind"] == "class"
-    assert g.nodes["m.Foo@7"]["kind"] == "function"
+    assert g.nodes["m.Foo"]["kind"] == Kind.CLASS
+    assert g.nodes["m.Foo@7"]["kind"] == Kind.FUNCTION
     assert "m.Foo@7.inner" in g.nodes
     assert "m.Foo.inner" not in g.nodes
 
@@ -520,8 +531,8 @@ def test_import_prefers_importers_sys_path_root(tmp_path):
         "src1/pkg/mod.py": use,
     })
     for src in ("src1.pkg.g", "src1.pkg.mod.g"):
-        assert has(g, src, "calls", "src1.helpers.f"), Q.explain(g, src)
-        assert not has(g, src, "calls", "src2.helpers.f")
+        assert has(g, src, Rel.CALLS, "src1.helpers.f"), Q.explain(g, src)
+        assert not has(g, src, Rel.CALLS, "src2.helpers.f")
 
 
 def test_skipped_dirs(tmp_path):
@@ -543,8 +554,8 @@ def test_local_file_does_not_shadow_stdlib(tmp_path):
         "compat/os/path.py": "def join():\n    pass\n",
         "app.py": "import os.path\n\nos.path.join()\n",
     })
-    assert has(g, "app", "imports", "ext:os")
-    assert not has(g, "app", "calls", "compat.os.path.join")
+    assert has(g, "app", Rel.IMPORTS, "ext:os")
+    assert not has(g, "app", Rel.CALLS, "compat.os.path.join")
 
 
 def test_star_import_of_itself(tmp_path):
@@ -553,5 +564,5 @@ def test_star_import_of_itself(tmp_path):
         "pkg/sub.py": "def f():\n    pass\n",
         "app.py": "from pkg import f, missing\n\nf()\nmissing()\n",
     })
-    assert has(g, "app", "calls", "pkg.sub.f")
+    assert has(g, "app", Rel.CALLS, "pkg.sub.f")
     assert not any("missing" in e["target"] for e in g.out["app"])
