@@ -1,32 +1,44 @@
-"""Build, store and load the code graph (graphify-out/graph.json)."""
+"""Build, store and open the code graph (graphify-out/graph.json)."""
 from __future__ import annotations
 
 import json
 import os
 from collections import Counter, defaultdict
+from collections.abc import Callable, Collection
+from enum import Enum
 from pathlib import Path
 
 from graphify.extract import collect_files, extract
+from graphify.vocabulary import Kind, Rel
 
 GRAPH_DIR = "graphify-out"
 GRAPH_FILE = "graph.json"
 SCHEMA = 1
 
 
-def build(root: Path, out_dir: Path | None = None) -> tuple[Path, dict]:
-    """Extract root and write <out_dir or root/graphify-out>/graph.json."""
+class Direction(str, Enum):
+    """Which of a node's edges to follow."""
+    OUT = "out"   # from the node
+    IN = "in"     # into the node
+
+
+OUT = Direction.OUT
+IN = Direction.IN
+
+
+def build(root: Path, graph_file: Path | None = None) -> tuple[Path, dict]:
+    """Extract root and write it to graph_file (default root/graphify-out/graph.json)."""
     root = root.resolve()
-    out_dir = (out_dir or root / GRAPH_DIR).resolve()
+    path = (graph_file or root / GRAPH_DIR / GRAPH_FILE).resolve()
     files = collect_files(root)
     data = extract(root, files)
     data["meta"] = {
         "schema": SCHEMA,
-        "root": os.path.relpath(root, out_dir),
+        "root": os.path.relpath(root, path.parent),
         "files": _fingerprint(root, files),
     }
-    out_dir.mkdir(parents=True, exist_ok=True)
-    path = out_dir / GRAPH_FILE
-    tmp = path.with_suffix(".tmp")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
     tmp.write_text(json.dumps(data, separators=(",", ":")))
     tmp.replace(path)
     return path, data
@@ -52,59 +64,111 @@ def find_graph(start: Path) -> Path | None:
     return None
 
 
-def stale_files(graph_path: Path, meta: dict) -> list[str]:
+class OpenError(Exception):
+    """A graph could not be opened. `path` is the graph file concerned (None if none was found)."""
+
+    def __init__(self, path: Path | None):
+        super().__init__(str(path))
+        self.path = path
+
+
+class NoGraph(OpenError):
+    """No graph file was given and none was found, or the given file does not exist."""
+
+
+class Unreadable(OpenError):
+    """The graph file could not be read or is not valid JSON; `detail` says why."""
+
+    def __init__(self, path: Path, detail: str):
+        super().__init__(path)
+        self.detail = detail
+
+    def __str__(self) -> str:
+        return f"{self.path}: {self.detail}"
+
+
+class ForeignGraph(OpenError):
+    """The file has no graphify-lite meta block (e.g. written by upstream graphify); never overwritten."""
+
+
+class OldSchema(OpenError):
+    """The graph uses an older format and refresh is disabled, so it cannot be rebuilt."""
+
+
+def _project_root(graph_file: Path, meta: dict) -> Path:
+    """The directory a graph was extracted from, as recorded in its meta block."""
+    return (graph_file.parent / meta["root"]).resolve()
+
+
+def _stale_files(graph_file: Path, meta: dict) -> list[str]:
     """Files added, removed or modified since the graph was built."""
-    root = (graph_path.parent / meta["root"]).resolve()
+    root = _project_root(graph_file, meta)
     now = _fingerprint(root, collect_files(root))
     old = meta.get("files", {})
     return sorted(k for k in now.keys() | old.keys() if now.get(k) != old.get(k))
 
 
+def open_graph(graph_file: Path | None = None, *, refresh: bool = True,
+               on_rebuild: Callable[[Path], None] | None = None) -> Graph:
+    """Open graph_file (default: nearest graphify-out/graph.json at or above the cwd), fresh.
+
+    A stale graph (files added, removed or edited, or an older schema) is rebuilt into
+    the same file when refresh is allowed; on_rebuild is told the path first.
+    """
+    path = Path(graph_file) if graph_file else find_graph(Path.cwd())
+    if path is None or not path.is_file():
+        raise NoGraph(path)
+    try:
+        data = json.loads(path.read_text())
+    except (OSError, ValueError) as exc:
+        raise Unreadable(path, str(exc)) from exc
+    meta = data.get("meta") if isinstance(data, dict) else None
+    if not (isinstance(meta, dict) and "root" in meta and "schema" in meta):
+        raise ForeignGraph(path)
+    if not refresh:
+        if meta["schema"] != SCHEMA:
+            raise OldSchema(path)
+    elif meta["schema"] != SCHEMA or _stale_files(path, meta):
+        if on_rebuild:
+            on_rebuild(path)
+        data = build(_project_root(path, meta), path)[1]
+    return Graph(data)
+
+
 class Graph:
-    """Read-only view over graph.json with adjacency indexes."""
+    """Read-only view over graph.json that answers questions about nodes and their edges.
+
+    Node and edge records are graph.json's plain dicts.
+    """
 
     def __init__(self, data: dict):
         self.meta = data.get("meta", {})
         self.nodes: dict[str, dict] = {n["id"]: n for n in data["nodes"]}
-        self.out: dict[str, list[dict]] = defaultdict(list)
-        self.inn: dict[str, list[dict]] = defaultdict(list)
+        self._out: dict[str, list[dict]] = defaultdict(list)
+        self._in: dict[str, list[dict]] = defaultdict(list)
         self.degree: Counter[str] = Counter()   # edges other than `contains`
         for e in data.get("edges", []):
-            self.out[e["source"]].append(e)
-            self.inn[e["target"]].append(e)
-            if e["relation"] != "contains":
+            self._out[e["source"]].append(e)
+            self._in[e["target"]].append(e)
+            if e["relation"] != Rel.CONTAINS:
                 self.degree.update((e["source"], e["target"]))
 
-    @classmethod
-    def load(cls, path: Path) -> "Graph":
-        return cls(json.loads(Path(path).read_text()))
+    def edges(self, nid: str, direction: Direction | str, rels: Collection[str] | None = None) -> list[tuple[str, dict]]:
+        """(other end, edge) for nid's edges in direction OUT or IN, of the given relations
+        (default all), in graph.json order. Any other direction raises ValueError."""
+        edges, end = (self._out, "target") if Direction(direction) is OUT else (self._in, "source")
+        return [(e[end], e) for e in edges.get(nid, ()) if rels is None or e["relation"] in rels]
 
-    def resolve(self, name: str) -> list[str]:
-        """Node ids matching a user-supplied name, best tier only.
+    def members(self, module_id: str) -> list[tuple[str, int]]:
+        """(id, nesting depth) of every definition in a module, in source order; depth 1 is top level."""
+        found, todo = [], [(module_id, 0)]
+        while todo:
+            cur, depth = todo.pop()
+            for child, _ in self.edges(cur, OUT, (Rel.CONTAINS,)):
+                found.append((child, depth + 1))
+                todo.append((child, depth + 1))
+        return sorted(found, key=lambda m: self.nodes[m[0]]["line"])
 
-        Accepts an exact id, a dotted suffix (`Graph.load`), a bare name,
-        `path/to/file.py` (the module) or `file.py:name`.
-        """
-        name = name.strip()
-        if name in self.nodes:
-            return [name]
-        if ":" in name and not name.startswith("ext:"):
-            path, sym = name.rsplit(":", 1)
-            in_file = [n for n in self._file_nodes(path) if self.nodes[n]["kind"] != "module"]
-            return self._rank([n for n in in_file if n.endswith("." + sym) or self.nodes[n]["label"] == sym])
-        if name.endswith(".py") or "/" in name:
-            mods = [n for n in self._file_nodes(name) if self.nodes[n]["kind"] == "module"]
-            return self._rank(mods)
-        suffix = [n for n in self.nodes if n.endswith("." + name)]
-        if suffix:
-            return self._rank(suffix)
-        low = name.lower()
-        return self._rank([n for n, d in self.nodes.items() if d["label"].lower() == low])
-
-    def _file_nodes(self, path: str) -> list[str]:
-        path = path.removeprefix("./")
-        return [n for n, d in self.nodes.items()
-                if d.get("file") and (d["file"] == path or d["file"].endswith("/" + path))]
-
-    def _rank(self, ids: list[str]) -> list[str]:
-        return sorted(ids, key=lambda n: (-self.degree[n], n))
+    def is_external(self, nid: str) -> bool:
+        """Whether nid is a module outside the project (no file, no definitions, no outgoing edges)."""
+        return self.nodes.get(nid, {}).get("kind") == Kind.EXTERNAL

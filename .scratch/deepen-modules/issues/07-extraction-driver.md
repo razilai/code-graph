@@ -6,11 +6,15 @@ Spec: `.scratch/deepen-modules/spec.md` (candidate 04).
 
 **Blocked by:** 06 (Bindings and refs as named types)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] The extraction entry point reads as index → parse → emit edges; no edge rule is inline in it.
-- [ ] The module index owns its own name registration.
-- [ ] The calls-supersede-references rule is explicit; a test shows a pair that is both called and referenced gets only a call edge.
-- [ ] New resolution test: two files mapping to one module id produce the fallback id with a meaningful label.
-- [ ] Golden snapshot unchanged for the frozen source (it has no collision); the fixture project's golden changes only if the new collision case lives in it, and that change is reviewed and regenerated deliberately.
-- [ ] Full suite green.
+- [x] The extraction entry point reads as index → parse → emit edges; no edge rule is inline in it.
+- [x] The module index owns its own name registration.
+- [x] The calls-supersede-references rule is explicit; a test shows a pair that is both called and referenced gets only a call edge.
+- [x] New resolution test: two files mapping to one module id produce the fallback id with a meaningful label.
+- [x] Golden snapshot unchanged for the frozen source (it has no collision); the fixture project's golden changes only if the new collision case lives in it, and that change is reviewed and regenerated deliberately.
+- [x] Full suite green.
+
+## Comments
+
+- 2026-12-16: Resolved on integration branch `deepen-modules`, merge 1f1514f (work cbdffeb). Code-review fixes merged in b5f5ea1.

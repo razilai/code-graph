@@ -2,55 +2,49 @@
 from __future__ import annotations
 
 import argparse
-import json
 import os
 import sys
 from pathlib import Path
 
 from graphify import query as Q
-from graphify.graph import SCHEMA, Graph, build, find_graph, stale_files
+from graphify.graph import GRAPH_FILE, IN, OUT, ForeignGraph, Graph, NoGraph, OldSchema, Unreadable, build, open_graph
+from graphify.lookup import Ambiguous, NotFound, lookup
+from graphify.vocabulary import Kind
 
 
 def _load(args) -> Graph:
-    path = Path(args.graph) if args.graph else find_graph(Path.cwd())
-    if path is None or not path.is_file():
-        sys.exit("graphify: no graphify-out/graph.json here or above. Run `graphify build [DIR]` first.")
     try:
-        data = json.loads(path.read_text())
-    except (OSError, ValueError) as exc:
-        sys.exit(f"graphify: cannot read {path}: {exc}")
-    meta = data.get("meta") if isinstance(data, dict) else None
-    if not (isinstance(meta, dict) and "root" in meta and "schema" in meta):
+        return open_graph(args.graph, refresh=not args.no_refresh, on_rebuild=lambda _: print(
+            "graphify: graph is out of date, rebuilding...", file=sys.stderr))
+    except NoGraph:
+        sys.exit("graphify: no graphify-out/graph.json here or above. Run `graphify build [DIR]` first.")
+    except Unreadable as exc:
+        sys.exit(f"graphify: cannot read {exc.path}: {exc.detail}")
+    except ForeignGraph as exc:
         # Written by upstream graphify or something else: never overwrite it unasked.
-        sys.exit(f"graphify: {path} was not written by graphify-lite. "
+        sys.exit(f"graphify: {exc.path} was not written by graphify-lite. "
                  "Run `graphify build DIR` to replace it, or pass --graph.")
-    if args.no_refresh:
-        if meta["schema"] != SCHEMA:
-            sys.exit(f"graphify: {path} uses an older graph format. Run `graphify build DIR` "
-                     "or drop --no-refresh.")
-    elif meta["schema"] != SCHEMA or stale_files(path, meta):
-        print("graphify: graph is out of date, rebuilding...", file=sys.stderr)
-        data = build((path.parent / meta["root"]).resolve(), path.parent)[1]
-    return Graph(data)
+    except OldSchema as exc:
+        sys.exit(f"graphify: {exc.path} uses an older graph format. Run `graphify build DIR` "
+                 "or drop --no-refresh.")
 
 
 def _one(g: Graph, name: str, kind: str | None = None) -> str:
-    """The single node `name` refers to (of the given kind, if any), or exit listing the candidates."""
-    hits = [n for n in g.resolve(name) if kind in (None, g.nodes[n]["kind"])]
-    if not hits:
-        near = Q.search_scores(g, name)[:8]
-        msg = f"graphify: no {kind or 'node'} named {name!r}."
-        if near:
-            msg += " Closest:\n" + "\n".join("  " + Q.node_line(g, n) for _, n in near)
+    """lookup(), exiting with the candidates when it fails."""
+    try:
+        return lookup(g, name, kind)
+    except NotFound as exc:
+        msg = f"graphify: no {exc.kind or 'node'} named {exc.name!r}."
+        if exc.closest:
+            msg += " Closest:\n" + "\n".join("  " + Q.node_line(g, n) for n in exc.closest)
         sys.exit(msg)
-    if len(hits) > 1:
-        sys.exit(f"graphify: {name!r} is ambiguous ({len(hits)} matches); pass one id:\n"
-                 + "\n".join("  " + Q.node_line(g, n) for n in hits[:20]))
-    return hits[0]
+    except Ambiguous as exc:
+        sys.exit(f"graphify: {exc.name!r} is ambiguous ({len(exc.candidates)} matches); pass one id:\n"
+                 + "\n".join("  " + Q.node_line(g, n) for n in exc.candidates[:20]))
 
 
 def _build(args) -> None:
-    out, data = build(Path(args.dir), Path(args.out) if args.out else None)
+    out, data = build(Path(args.dir), Path(args.out) / GRAPH_FILE if args.out else None)
     print(f"{len(data['nodes'])} nodes, {len(data['edges'])} edges from "
           f"{len(data['meta']['files'])} files -> {os.path.relpath(out)}")
     for err in data["errors"][:20]:
@@ -78,7 +72,7 @@ def main(argv: list[str] | None = None) -> None:
     e.add_argument("-n", type=int, default=25, help="max entries per edge group")
     e.set_defaults(run=lambda g, a: Q.explain(g, _one(g, a.name), a.n))
 
-    for cmd, direction, text in (("callers", "in", "who calls NAME"), ("callees", "out", "what NAME calls")):
+    for cmd, direction, text in (("callers", IN, "who calls NAME"), ("callees", OUT, "what NAME calls")):
         c = sub.add_parser(cmd, help=text)
         c.add_argument("name")
         c.add_argument("-d", "--depth", type=int, default=1)
@@ -97,7 +91,7 @@ def main(argv: list[str] | None = None) -> None:
 
     o = sub.add_parser("outline", help="definitions in a file, with signatures and lines")
     o.add_argument("file")
-    o.set_defaults(run=lambda g, a: Q.outline(g, _one(g, a.file, "module")))
+    o.set_defaults(run=lambda g, a: Q.outline(g, _one(g, a.file, Kind.MODULE)))
 
     args = p.parse_args(argv)
     if args.run is None:

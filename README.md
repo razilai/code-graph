@@ -80,14 +80,18 @@ Read source only for the lines the graph points you to. Use grep for string lite
 ## Layout
 
 ```
-graphify/extract.py   Python AST → scopes → resolved nodes + edges
-graphify/graph.py     build / load graph.json, name lookup, staleness check
-graphify/query.py     search, explain, call trees, affected, path, outline
-graphify/cli.py       command line
-tests/                fixture project covering the resolution rules
+graphify/vocabulary.py  relation names, node kinds, the external-id prefix
+graphify/extract.py     Python AST → scopes → resolved nodes + edges
+graphify/graph.py       build / open graph.json (refreshing it), edges by direction
+graphify/lookup.py      name lookup: a user-supplied name → one node id; closest matches
+graphify/query.py       search, explain, call trees, affected, path, outline
+graphify/cli.py         command line
+tests/                  fixture project covering the resolution rules
+tests/golden/           golden graph.json snapshots; .frozen-src/ is a frozen copy of the package
 ```
 
-Run the tests with `pytest`.
+Run the tests with `pytest`. The golden snapshots are only rewritten on request: after a deliberate
+change in extraction output, run `GRAPHIFY_UPDATE_GOLDEN=1 pytest -k golden` and review the diff.
 
 ## License
 
