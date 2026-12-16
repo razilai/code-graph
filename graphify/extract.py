@@ -38,6 +38,103 @@ Parts = tuple
 _MAX_DEPTH = 24
 
 
+# Bindings: what one statement binds a name to, as recorded by pass 1. A name may carry
+# several (one per assignment); the resolver keeps the result they all agree on.
+
+@dataclass(frozen=True)
+class _Def:
+    """A def or class statement; `qualname` is the scope it defines."""
+    qualname: str
+
+
+@dataclass(frozen=True)
+class _SelfParam:
+    """A method's first parameter: `self` (an instance of cls) or `cls` (the class itself)."""
+    cls: str
+    instance: bool
+
+
+@dataclass(frozen=True)
+class _Import:
+    """`import dotted` / `from ... import`, with the relative-import level."""
+    dotted: str
+    level: int
+
+
+@dataclass(frozen=True)
+class _Value:
+    """Assigned the value of a name chain: `x = Foo()`, `x = a.b`."""
+    parts: Parts
+
+
+@dataclass(frozen=True)
+class _Ann:
+    """Annotated with a class: `x: Foo`, a parameter `x: Foo`; the name holds an instance."""
+    parts: Parts
+
+
+@dataclass(frozen=True)
+class _Unknown:
+    """Bound to something the resolver cannot follow (loop target, except-as, ...)."""
+
+
+@dataclass(frozen=True)
+class _NoneValue:
+    """Assigned `None`: ignored when the name's other bindings agree."""
+
+
+_Binding = _Def | _SelfParam | _Import | _Value | _Ann | _Unknown | _NoneValue
+_AttrBinding = _Value | _Ann   # a class attribute's binding, with the scope it was assigned in
+
+
+# Refs: what the resolver says a name chain denotes. Used in sets and memo keys.
+
+@dataclass(frozen=True)
+class _Sym:
+    """The definition (module, class, function or method) with this qualname itself."""
+    qualname: str
+
+
+@dataclass(frozen=True)
+class _Inst:
+    """An instance of the class `cls`."""
+    cls: str
+
+
+@dataclass(frozen=True)
+class _Super:
+    """`super()` inside a method of `cls`: members come from the rest of its MRO."""
+    cls: str
+
+
+@dataclass(frozen=True)
+class _Ns:
+    """A namespace package `dotted`, as imported by the module `importer`."""
+    dotted: str
+    importer: str
+
+
+@dataclass(frozen=True)
+class _Ext:
+    """A module outside the project, by top-level package name."""
+    name: str
+
+
+_Ref = _Sym | _Inst | _Super | _Ns | _Ext
+
+
+def _last_def(bindings: list[_Binding]) -> str | None:
+    """The scope the last def/class statement among a name's bindings defines, if any."""
+    defs = [b.qualname for b in bindings if isinstance(b, _Def)]
+    return defs[-1] if defs else None
+
+
+def _self_class(bindings: list[_Binding]) -> str | None:
+    """The class whose instance a name is, when its first binding is a method's `self`."""
+    first = bindings[0] if bindings else None
+    return first.cls if isinstance(first, _SelfParam) and first.instance else None
+
+
 def collect_files(root: Path) -> list[Path]:
     """Every .py file under root, skipping hidden, virtualenv and build dirs."""
     out: list[Path] = []
@@ -67,7 +164,7 @@ class Scope:
     parent: str | None = None      # lexical parent scope
     doc: str = ""
     signature: str = ""
-    bindings: dict[str, list[tuple[str, object]]] = field(default_factory=lambda: defaultdict(list))
+    bindings: dict[str, list[_Binding]] = field(default_factory=lambda: defaultdict(list))
     outer_names: dict[str, str] = field(default_factory=dict)   # name -> "global" | "nonlocal"
     calls: list[tuple[Parts, int]] = field(default_factory=list)
     refs: list[tuple[Parts, int]] = field(default_factory=list)
@@ -75,7 +172,7 @@ class Scope:
     returns: Parts | None = None
     # class only
     bases: list[Parts] = field(default_factory=list)
-    attrs: dict[str, list[tuple[str, Parts, str]]] = field(default_factory=lambda: defaultdict(list))
+    attrs: dict[str, list[tuple[_AttrBinding, str]]] = field(default_factory=lambda: defaultdict(list))
     # module only
     imports: list[tuple[str, int, int]] = field(default_factory=list)   # (dotted, level, line)
     star_imports: list[tuple[str, int]] = field(default_factory=list)
@@ -182,10 +279,10 @@ class _FileParser:
             for a in s.names:
                 self.module.imports.append((a.name, 0, s.lineno))
                 if a.asname:
-                    scope.bindings[a.asname].append(("import", (a.name, 0)))
+                    scope.bindings[a.asname].append(_Import(a.name, 0))
                 else:
                     top = a.name.split(".")[0]
-                    scope.bindings[top].append(("import", (top, 0)))
+                    scope.bindings[top].append(_Import(top, 0))
             return
         if isinstance(s, ast.ImportFrom):
             mod = s.module or ""
@@ -196,7 +293,7 @@ class _FileParser:
                     continue
                 full = f"{mod}.{a.name}" if mod else a.name
                 self.module.imports.append((full, s.level, s.lineno))
-                scope.bindings[a.asname or a.name].append(("import", (full, s.level)))
+                scope.bindings[a.asname or a.name].append(_Import(full, s.level))
             return
         if isinstance(s, ast.Global):
             scope.outer_names.update(dict.fromkeys(s.names, "global"))
@@ -219,7 +316,7 @@ class _FileParser:
         elif isinstance(s, (ast.Try, getattr(ast, "TryStar", ast.Try))):
             for h in s.handlers:
                 if h.name:
-                    scope.bindings[h.name].append(("unknown", None))
+                    scope.bindings[h.name].append(_Unknown())
 
         for value in ast.iter_child_nodes(s):
             self.visit_child(value, scope)
@@ -245,10 +342,10 @@ class _FileParser:
         """Bind a case pattern's capture names; record the classes and values it names."""
         for p in ast.walk(pattern):
             if isinstance(p, (ast.MatchAs, ast.MatchStar)) and p.name:
-                scope.bindings[p.name].append(("unknown", None))
+                scope.bindings[p.name].append(_Unknown())
             elif isinstance(p, ast.MatchMapping):
                 if p.rest:
-                    scope.bindings[p.rest].append(("unknown", None))
+                    scope.bindings[p.rest].append(_Unknown())
                 for k in p.keys:
                     self.walk_expr(k, scope)
             elif isinstance(p, ast.MatchClass):
@@ -260,29 +357,26 @@ class _FileParser:
         if isinstance(target, ast.Name):
             if annotated:
                 p = annotation_parts(value)
-                entry = ("ann", p) if p else ("unknown", None)
+                entry: _Binding = _Ann(p) if p else _Unknown()
             elif isinstance(value, ast.Constant) and value.value is None:
-                entry = ("none", None)
+                entry = _NoneValue()
             else:
                 p = expr_parts(value) if value is not None else None
-                entry = ("value", p) if p else ("unknown", None)
+                entry = _Value(p) if p else _Unknown()
             scope.bindings[target.id].append(entry)
-            if scope.kind == Kind.CLASS:
-                kind, parts = entry
-                if parts:
-                    scope.attrs[target.id].append((kind, parts, scope.qualname))
+            if scope.kind == Kind.CLASS and isinstance(entry, (_Value, _Ann)):
+                scope.attrs[target.id].append((entry, scope.qualname))
             return
         if isinstance(target, ast.Attribute) and isinstance(target.value, ast.Name):
             # self.x = Foo()  /  self.x: Foo = ...  inside a method
-            selfb = scope.bindings.get(target.value.id) if scope.kind == Kind.METHOD else None
-            if selfb and selfb[0][0] == "self" and selfb[0][1][0] == "inst" and value is not None:
-                cls = self.scopes[selfb[0][1][1]]
+            cls = _self_class(scope.bindings.get(target.value.id, [])) if scope.kind == Kind.METHOD else None
+            if cls and value is not None:
                 p = annotation_parts(value) if annotated else expr_parts(value)
                 if p:
-                    cls.attrs[target.attr].append(("ann" if annotated else "value", p, scope.qualname))
+                    self.scopes[cls].attrs[target.attr].append((_Ann(p) if annotated else _Value(p), scope.qualname))
             return
         for name in _target_names(target):
-            scope.bindings[name].append(("unknown", None))
+            scope.bindings[name].append(_Unknown())
 
     # definitions ------------------------------------------------------------
 
@@ -312,20 +406,19 @@ class _FileParser:
             doc=_first_line(ast.get_docstring(node)), signature=_clip(sig),
             returns=annotation_parts(node.returns),
         ))
-        parent.bindings[node.name].append(("def", scope.qualname))
+        parent.bindings[node.name].append(_Def(scope.qualname))
         decos = self._decorators(node, parent, scope)
 
         params = [*args.posonlyargs, *args.args, *args.kwonlyargs]
         params += [a for a in (args.vararg, args.kwarg) if a is not None]
-        role = None
-        if kind == Kind.METHOD and "staticmethod" not in decos and (args.posonlyargs or args.args):
-            role = "cls" if "classmethod" in decos or node.name in ("__new__", "__init_subclass__") else "inst"
+        has_self = kind == Kind.METHOD and "staticmethod" not in decos and bool(args.posonlyargs or args.args)
+        on_instance = not ("classmethod" in decos or node.name in ("__new__", "__init_subclass__"))
         for i, a in enumerate(params):
-            if i == 0 and role:
-                scope.bindings[a.arg].append(("self", (role, parent.qualname)))
+            if i == 0 and has_self:
+                scope.bindings[a.arg].append(_SelfParam(parent.qualname, instance=on_instance))
                 continue
             ann = annotation_parts(a.annotation)
-            scope.bindings[a.arg].append(("ann", ann) if ann else ("unknown", None))
+            scope.bindings[a.arg].append(_Ann(ann) if ann else _Unknown())
             if a.annotation is not None:
                 self.walk_expr(a.annotation, scope)
         if node.returns is not None:
@@ -343,7 +436,7 @@ class _FileParser:
             end_line=node.end_lineno or node.lineno, parent=parent.qualname,
             doc=_first_line(ast.get_docstring(node)), signature=_clip(sig), bases=bases,
         ))
-        parent.bindings[node.name].append(("def", scope.qualname))
+        parent.bindings[node.name].append(_Def(scope.qualname))
         self._decorators(node, parent, scope)
         self.visit_body(node.body, scope)
 
@@ -434,7 +527,7 @@ def _module_names(root: Path, path: Path) -> tuple[str, str, bool]:
 # --------------------------------------------------------------------------- pass 2
 
 
-def _unique(results: set) -> tuple | None:
+def _unique(results: set) -> _Ref | None:
     """The single result all candidates agree on, or None."""
     return results.pop() if len(results) == 1 else None
 
@@ -443,7 +536,7 @@ class _Resolver:
     def __init__(self, scopes: dict[str, Scope], index: _ModuleIndex):
         self.scopes = scopes
         self.index = index
-        self._memo: dict[tuple, tuple | None] = {}
+        self._memo: dict[tuple, _Ref | None] = {}
         self._mro: dict[str, list[str]] = {}
 
     def module_of(self, qn: str) -> Scope:
@@ -456,13 +549,23 @@ class _Resolver:
         s = self.scopes.get(qn)
         return s is not None and s.kind == Kind.MODULE
 
-    def class_of(self, ref: tuple | None) -> str | None:
-        """The class a ref names, if it is a class symbol."""
-        return ref[1] if ref and ref[0] == "sym" and self.scopes[ref[1]].kind == Kind.CLASS else None
+    def symbol(self, ref: _Ref | None) -> Scope | None:
+        """The definition a ref names itself (not an instance of it), if any."""
+        return self.scopes[ref.qualname] if isinstance(ref, _Sym) else None
 
-    def instance(self, ref: tuple | None) -> tuple | None:
+    def class_of(self, ref: _Ref | None) -> str | None:
+        """The class a ref names, if it is a class symbol."""
+        s = self.symbol(ref)
+        return s.qualname if s and s.kind == Kind.CLASS else None
+
+    def code_target(self, ref: _Ref | None) -> str | None:
+        """The definition a ref names, if it is code: a class, function or method, not a module."""
+        s = self.symbol(ref)
+        return s.qualname if s and s.kind != Kind.MODULE else None
+
+    def instance(self, ref: _Ref | None) -> _Inst | None:
         cls = self.class_of(ref)
-        return ("inst", cls) if cls else None
+        return _Inst(cls) if cls else None
 
     # modules / imports ------------------------------------------------------
 
@@ -510,33 +613,33 @@ class _Resolver:
                 return head
         return None
 
-    def resolve_qualname(self, q: str, depth: int = 0) -> tuple | None:
+    def resolve_qualname(self, q: str, depth: int = 0) -> _Ref | None:
         if q.startswith(EXTERNAL_PREFIX):
-            return ("ext", q.removeprefix(EXTERNAL_PREFIX))
+            return _Ext(q.removeprefix(EXTERNAL_PREFIX))
         if depth > _MAX_DEPTH:
             return None
         key = ("qualname", q, depth)
         if key not in self._memo:
             head = self.module_prefix(q)
-            ref: tuple | None = ("sym", head) if head else None
+            ref: _Ref | None = _Sym(head) if head else None
             for attr in q.removeprefix(head or "").split(".")[1:]:
                 ref = self.member(ref, attr, depth + 1) if ref else None
             self._memo[key] = ref
         return self._memo[key]
 
-    def star_member(self, mod: Scope, name: str, depth: int) -> tuple | None:
+    def star_member(self, mod: Scope, name: str, depth: int) -> _Ref | None:
         """name as found through mod's `from X import *` imports."""
         for dotted, level in mod.star_imports:
             target = self.import_target(dotted, level, mod)
             base = self.resolve_qualname(target, depth + 1) if target else None
-            hit = self.member(base, name, depth + 1) if base and base != ("sym", mod.qualname) else None
+            hit = self.member(base, name, depth + 1) if base and base != _Sym(mod.qualname) else None
             if hit:
                 return hit
         return None
 
     # names ------------------------------------------------------------------
 
-    def lookup(self, name: str, ctx: str, depth: int) -> tuple | None:
+    def lookup(self, name: str, ctx: str, depth: int) -> _Ref | None:
         qn: str | None = ctx
         first = True
         while qn is not None:
@@ -559,29 +662,28 @@ class _Resolver:
             qn = sc.parent
         return None
 
-    def resolve_bindings(self, entries: list, ctx: str, depth: int) -> tuple | None:
-        return _unique({self.resolve_binding(kind, payload, ctx, depth) for kind, payload in entries if kind != "none"})
+    def resolve_bindings(self, bindings: list[_Binding], ctx: str, depth: int) -> _Ref | None:
+        return _unique({self.resolve_binding(b, ctx, depth) for b in bindings if not isinstance(b, _NoneValue)})
 
-    def resolve_binding(self, kind: str, payload, ctx: str, depth: int) -> tuple | None:
-        if kind == "def":
-            return ("sym", payload)
-        if kind == "self":
-            role, cls = payload
-            return ("inst", cls) if role == "inst" else ("sym", cls)
-        if kind == "import":
-            dotted, level = payload
-            importer = self.module_of(ctx)
-            target = self.import_target(dotted, level, importer)
-            if target and target.startswith(EXTERNAL_PREFIX) and dotted in self.index.prefixes:
-                return ("ns", (dotted, importer.qualname))
-            return self.resolve_qualname(target, depth + 1) if target else None
-        if kind == "value":
-            return self.resolve_expr(payload, ctx, depth + 1)
-        if kind == "ann":
-            return self.instance(self.resolve_expr(payload, ctx, depth + 1))
+    def resolve_binding(self, binding: _Binding, ctx: str, depth: int) -> _Ref | None:
+        match binding:
+            case _Def(qualname):
+                return _Sym(qualname)
+            case _SelfParam(cls, instance):
+                return _Inst(cls) if instance else _Sym(cls)
+            case _Import(dotted, level):
+                importer = self.module_of(ctx)
+                target = self.import_target(dotted, level, importer)
+                if target and target.startswith(EXTERNAL_PREFIX) and dotted in self.index.prefixes:
+                    return _Ns(dotted, importer.qualname)
+                return self.resolve_qualname(target, depth + 1) if target else None
+            case _Value(parts):
+                return self.resolve_expr(parts, ctx, depth + 1)
+            case _Ann(parts):
+                return self.instance(self.resolve_expr(parts, ctx, depth + 1))
         return None
 
-    def resolve_expr(self, parts: Parts, ctx: str, depth: int = 0) -> tuple | None:
+    def resolve_expr(self, parts: Parts, ctx: str, depth: int = 0) -> _Ref | None:
         # Memoized per depth: every recursive step goes one level deeper, so _MAX_DEPTH ends
         # cycles, and a result never depends on which lookup happened to run first.
         if depth > _MAX_DEPTH:
@@ -594,7 +696,7 @@ class _Resolver:
             ref = self.call_result(self.resolve_expr(head[1], ctx, depth + 1), depth)
         elif head == "super()":
             s = self.scopes[ctx]
-            ref = ("super", s.parent) if s.kind == Kind.METHOD else None
+            ref = _Super(s.parent) if s.kind == Kind.METHOD else None
         else:
             ref = self.lookup(head, ctx, depth + 1)
         for attr in parts[1:]:
@@ -602,10 +704,11 @@ class _Resolver:
         self._memo[key] = ref
         return ref
 
-    def call_result(self, ref: tuple | None, depth: int) -> tuple | None:
+    def call_result(self, ref: _Ref | None, depth: int) -> _Inst | None:
         """Calling a class gives an instance of it; calling a function, its annotated return class."""
-        if ref and ref[0] == "sym" and self.scopes[ref[1]].returns:
-            return self.instance(self.resolve_expr(self.scopes[ref[1]].returns, ref[1], depth + 1))
+        s = self.symbol(ref)
+        if s and s.returns:
+            return self.instance(self.resolve_expr(s.returns, s.qualname, depth + 1))
         return self.instance(ref)
 
     # members ----------------------------------------------------------------
@@ -627,34 +730,37 @@ class _Resolver:
         found = (self.class_of(self.resolve_expr(p, s.parent or cls, 1)) for p in s.bases)
         return [b for b in found if b and b != cls]
 
-    def class_member(self, classes: list[str], attr: str, depth: int) -> tuple | None:
+    def class_member(self, classes: list[str], attr: str, depth: int) -> _Ref | None:
         for c in classes:
             s = self.scopes[c]
-            defs = [p for k, p in s.bindings.get(attr, []) if k == "def"]
-            if defs:
-                return ("sym", defs[-1])
+            defined = _last_def(s.bindings.get(attr, []))
+            if defined:
+                return _Sym(defined)
             if attr in s.attrs:
-                return _unique({self.resolve_binding(kind, parts, ctx, depth) for kind, parts, ctx in s.attrs[attr]})
+                return _unique({self.resolve_binding(b, ctx, depth) for b, ctx in s.attrs[attr]})
         return None
 
-    def member(self, ref: tuple, attr: str, depth: int) -> tuple | None:
-        kind, target = ref
-        if depth > _MAX_DEPTH or kind == "ext":
+    def member(self, ref: _Ref, attr: str, depth: int) -> _Ref | None:
+        if depth > _MAX_DEPTH:
             return None
-        if kind == "ns":   # namespace package (directory without __init__.py)
-            dotted, importer = target
-            return self.resolve_binding("import", (f"{dotted}.{attr}", 0), importer, depth + 1)
-        if kind == "super":
-            return self.class_member(self.mro(target)[1:], attr, depth)
-        s = self.scopes[target]
-        if kind == "inst" or s.kind == Kind.CLASS:
-            return self.class_member(self.mro(target), attr, depth)
+        match ref:
+            case _Ext():
+                return None
+            case _Ns(dotted, importer):   # namespace package (directory without __init__.py)
+                return self.resolve_binding(_Import(f"{dotted}.{attr}", 0), importer, depth + 1)
+            case _Super(cls):
+                return self.class_member(self.mro(cls)[1:], attr, depth)
+            case _Inst(cls):
+                return self.class_member(self.mro(cls), attr, depth)
+        s = self.symbol(ref)
+        if s.kind == Kind.CLASS:
+            return self.class_member(self.mro(s.qualname), attr, depth)
         if s.kind != Kind.MODULE:
             return None
         if attr in s.bindings:
-            return self.resolve_bindings(s.bindings[attr], target, depth + 1)
-        if self.is_module(f"{target}.{attr}"):
-            return ("sym", f"{target}.{attr}")
+            return self.resolve_bindings(s.bindings[attr], s.qualname, depth + 1)
+        if self.is_module(f"{s.qualname}.{attr}"):
+            return _Sym(f"{s.qualname}.{attr}")
         return self.star_member(s, attr, depth)
 
 
@@ -696,20 +802,17 @@ def extract(root: Path, files: list[Path] | None = None) -> dict:
         e = edges.setdefault((src, dst, rel), {"source": src, "target": dst, "relation": rel, "line": line, "count": 0})
         e["count"] += 1
 
-    def code_target(ref: tuple | None) -> str | None:
-        return ref[1] if ref and ref[0] == "sym" and scopes[ref[1]].kind != Kind.MODULE else None
-
     for s in scopes.values():
         if s.parent is not None:
             add(s.parent, s.qualname, Rel.CONTAINS, s.line)
         for rel, sites in ((Rel.CALLS, s.calls), (Rel.REFERENCES, s.refs)):
             for parts, line in sites:
-                t = code_target(r.resolve_expr(parts, s.qualname))
+                t = r.code_target(r.resolve_expr(parts, s.qualname))
                 # Calls come first, so a call edge supersedes a reference edge between the same pair.
                 if t and not (rel == Rel.REFERENCES and (t == s.qualname or (s.qualname, t, Rel.CALLS) in edges)):
                     add(s.qualname, t, rel, line)
         for parts, line in s.decorators:
-            t = code_target(r.resolve_expr(parts, s.parent or s.qualname))
+            t = r.code_target(r.resolve_expr(parts, s.parent or s.qualname))
             if t:
                 add(s.qualname, t, Rel.DECORATED_BY, line)
         if s.kind == Kind.CLASS:
@@ -717,9 +820,9 @@ def extract(root: Path, files: list[Path] | None = None) -> dict:
                 add(s.qualname, b, Rel.INHERITS, s.line)
         if s.kind == Kind.METHOD:
             for base in r.mro(s.parent)[1:]:
-                hit = [p for k, p in scopes[base].bindings.get(s.name, []) if k == "def"]
-                if hit:
-                    add(s.qualname, hit[-1], Rel.OVERRIDES, s.line)
+                overridden = _last_def(scopes[base].bindings.get(s.name, []))
+                if overridden:
+                    add(s.qualname, overridden, Rel.OVERRIDES, s.line)
                     break
         for dotted, level, line in s.imports:   # only modules have imports
             target = r.import_target(dotted, level, s) or ""
@@ -727,7 +830,8 @@ def extract(root: Path, files: list[Path] | None = None) -> dict:
                 t = target if target != EXTERNAL_PREFIX + "__future__" else None
             else:   # `from pkg import CONSTANT` names no definition: fall back to the module
                 ref = r.resolve_qualname(target)
-                t = ref[1] if ref and ref[0] == "sym" else r.module_prefix(target)
+                sym = r.symbol(ref)
+                t = sym.qualname if sym else r.module_prefix(target)
             if t and t != s.qualname:
                 add(s.qualname, t, Rel.IMPORTS, line)
 
