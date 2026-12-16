@@ -814,3 +814,35 @@ def test_star_import_of_itself(tmp_path):
     })
     assert has(g, "app", Rel.CALLS, "pkg.sub.f")
     assert not any("missing" in t for t, _ in g.edges("app", G.OUT))
+
+
+def test_module_id_collision_keeps_path_id_with_real_label(tmp_path):
+    # foo.py and foo/__init__.py are both module `foo`: the later file falls back to its path as id,
+    # but is still labelled by its module name, not by the `py` of its path.
+    g = make(tmp_path, {
+        "foo.py": "def a():\n    pass\n",
+        "foo/__init__.py": "def b():\n    pass\n",
+    })
+    assert g.nodes["foo"]["label"] == "foo"
+    assert g.nodes["foo/__init__.py"]["kind"] == Kind.MODULE
+    assert g.nodes["foo/__init__.py"]["label"] == "foo"
+    assert has(g, "foo/__init__.py", Rel.CONTAINS, "foo/__init__.py.b")
+
+
+def test_call_supersedes_reference_between_same_pair(tmp_path):
+    # g is referenced both before and after it is called: the pair gets a call edge, no reference edge.
+    g = make(tmp_path, {"m.py": """
+        def g():
+            pass
+
+        def f():
+            cb = g
+            g()
+            return [g]
+
+        def r():
+            return g
+    """})
+    assert has(g, "m.f", Rel.CALLS, "m.g")
+    assert not has(g, "m.f", Rel.REFERENCES, "m.g")
+    assert has(g, "m.r", Rel.REFERENCES, "m.g")

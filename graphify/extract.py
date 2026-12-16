@@ -1,11 +1,12 @@
 """Python source tree -> code graph (nodes + edges). Standard library only.
 
-Pass 1 (`_FileParser`) turns each file into `Scope` records: modules, classes and
-functions, the names each scope binds, and the raw call / reference sites in it.
-Pass 2 (`_Resolver`) resolves those names across files with Python's scoping
-rules (local -> enclosing -> module -> imports) plus light type inference
-(`x = Foo()`, `x: Foo`, `self.x = Foo()`, return annotations, `super()`), then
-emits nodes and edges.
+`extract` runs three steps. The module index (`_ModuleIndex`) names every file as a
+module. Parsing (`_FileParser`) turns each file into `Scope` records: modules, classes
+and functions, the names each scope binds, and the raw call / reference sites in it.
+Emitting runs one rule per edge relation (`_EDGE_RULES`) over the scopes, resolving
+names across files with `_Resolver`: Python's scoping rules (local -> enclosing ->
+module -> imports) plus light type inference (`x = Foo()`, `x: Foo`, `self.x = Foo()`,
+return annotations, `super()`).
 
 Edge relations (names defined in graphify.vocabulary):
     contains      module/class/function -> the definition nested directly in it
@@ -243,13 +244,13 @@ def _target_names(t: ast.AST) -> list[str]:
 
 
 class _FileParser:
-    def __init__(self, module_id: str, rel_file: str, tree: ast.Module, is_package: bool):
+    def __init__(self, module_id: str, module: _ModuleFile, tree: ast.Module):
         self.scopes: dict[str, Scope] = {}
         end = max((getattr(n, "end_lineno", 1) or 1 for n in tree.body), default=1)
         self.module = self._add(Scope(
-            qualname=module_id, kind=Kind.MODULE, name=module_id.rsplit(".", 1)[-1],
-            file=rel_file, line=1, end_line=end, doc=_first_line(ast.get_docstring(tree)),
-            is_package=is_package,
+            qualname=module_id, kind=Kind.MODULE, name=module.name,
+            file=module.rel, line=1, end_line=end, doc=_first_line(ast.get_docstring(tree)),
+            is_package=module.is_package,
         ))
         self.visit_body(tree.body, self.module)
 
@@ -492,21 +493,22 @@ def _chain_inner(e: ast.AST) -> list[ast.AST]:
 # --------------------------------------------------------------------------- modules
 
 
-@dataclass
-class _ModuleIndex:
-    by_name: dict[str, list[str]] = field(default_factory=lambda: defaultdict(list))
-    canonical: dict[str, str] = field(default_factory=dict)   # module id -> import name
-    prefixes: set[str] = field(default_factory=set)            # namespace packages
+@dataclass(frozen=True)
+class _ModuleFile:
+    """One source file as a module, named from its path alone."""
+    path: Path
+    rel: str            # posix path relative to the root
+    dotted: str         # module id it maps to, unless another file or definition took it first
+    canonical: str      # the name it is imported by
+    is_package: bool
 
-    def add(self, name: str, module_id: str) -> None:
-        if module_id not in self.by_name[name]:
-            self.by_name[name].append(module_id)
-        parts = name.split(".")
-        self.prefixes.update(".".join(parts[:i]) for i in range(1, len(parts)))
+    @property
+    def name(self) -> str:
+        """The module's own last name part, its label even when its id falls back to the path."""
+        return self.dotted.rsplit(".", 1)[-1]
 
 
-def _module_names(root: Path, path: Path) -> tuple[str, str, bool]:
-    """(module id, canonical import name, is_package) for a file under root."""
+def _module_file(root: Path, path: Path) -> _ModuleFile:
     rel = path.relative_to(root).with_suffix("")
     parts = list(rel.parts)
     is_package = parts[-1] == "__init__"
@@ -514,14 +516,43 @@ def _module_names(root: Path, path: Path) -> tuple[str, str, bool]:
         parts.pop()
     root_is_pkg = (root / "__init__.py").exists()
     mid_parts = ([root.name] if root_is_pkg else []) + parts
-    module_id = ".".join(mid_parts) or root.name
+    dotted = ".".join(mid_parts) or root.name
 
     imp = [] if is_package else [path.stem]
     d = path.parent
     while (d == root or root in d.parents) and (d / "__init__.py").exists():
         imp.insert(0, d.name)
         d = d.parent
-    return module_id, ".".join(imp) or module_id, is_package
+    return _ModuleFile(path, path.relative_to(root).as_posix(), dotted, ".".join(imp) or dotted, is_package)
+
+
+class _ModuleIndex:
+    """The project's modules: their files, and every name an import may reach each one by."""
+
+    def __init__(self, root: Path, files: list[Path]):
+        self.files = [_module_file(root, p) for p in files]
+        self.by_name: dict[str, list[str]] = defaultdict(list)
+        self.canonical: dict[str, str] = {}   # module id -> import name
+        self.prefixes: set[str] = set()       # namespace packages
+
+    @staticmethod
+    def module_id(m: _ModuleFile, taken: dict[str, Scope]) -> str:
+        """m's id: its dotted name, or its path when two files (or a definition) map to that name."""
+        return m.rel if m.dotted in taken else m.dotted
+
+    def register(self, m: _ModuleFile, module_id: str) -> None:
+        """Make the parsed module m importable by its canonical name and by each suffix of its id."""
+        self.canonical[module_id] = m.canonical
+        id_parts = module_id.split(".")
+        for i in range(0, len(id_parts) - len(m.canonical.split(".")) + 1):
+            self._add(".".join(id_parts[i:]), module_id)
+        self._add(m.canonical, module_id)
+
+    def _add(self, name: str, module_id: str) -> None:
+        if module_id not in self.by_name[name]:
+            self.by_name[name].append(module_id)
+        parts = name.split(".")
+        self.prefixes.update(".".join(parts[:i]) for i in range(1, len(parts)))
 
 
 # --------------------------------------------------------------------------- pass 2
@@ -770,75 +801,117 @@ class _Resolver:
 def extract(root: Path, files: list[Path] | None = None) -> dict:
     """Parse every Python file under root and return {"nodes": [...], "edges": [...], "errors": [...]}."""
     root = root.resolve()
-    files = collect_files(root) if files is None else files
-    scopes: dict[str, Scope] = {}
-    index = _ModuleIndex()
-    errors: list[str] = []
+    index = _ModuleIndex(root, collect_files(root) if files is None else files)
+    scopes, errors = _parse(index)
+    edges = _emit_edges(_Resolver(scopes, index))
 
-    for path in files:
-        rel = path.relative_to(root).as_posix()
-        module_id, canonical, is_pkg = _module_names(root, path)
-        if module_id in scopes:
-            module_id = rel   # two files mapping to one module id: fall back to the path
+    nodes = [_node(s) for s in scopes.values()]
+    externals = sorted({e["target"] for e in edges if e["target"].startswith(EXTERNAL_PREFIX)})
+    nodes += [{"id": e, "label": e.removeprefix(EXTERNAL_PREFIX), "kind": Kind.EXTERNAL} for e in externals]
+    return {"nodes": nodes, "edges": edges, "errors": errors}
+
+
+def _parse(index: _ModuleIndex) -> tuple[dict[str, Scope], list[str]]:
+    """Every indexed file's scopes, registering each module that parses; and the files that did not."""
+    scopes: dict[str, Scope] = {}
+    errors: list[str] = []
+    for m in index.files:
+        module_id = index.module_id(m, scopes)
         try:
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore")
-                tree = ast.parse(path.read_bytes(), filename=rel)
-            parsed = _FileParser(module_id, rel, tree, is_pkg).scopes
+                tree = ast.parse(m.path.read_bytes(), filename=m.rel)
+            parsed = _FileParser(module_id, m, tree).scopes
         except (SyntaxError, ValueError, OSError, RecursionError, MemoryError) as exc:
-            errors.append(f"{rel}: {type(exc).__name__}: {exc}")   # e.g. a deeply nested generated file
+            errors.append(f"{m.rel}: {type(exc).__name__}: {exc}")   # e.g. a deeply nested generated file
             continue
         scopes.update(parsed)
-        index.canonical[module_id] = canonical
-        id_parts = module_id.split(".")
-        for i in range(0, len(id_parts) - len(canonical.split(".")) + 1):
-            index.add(".".join(id_parts[i:]), module_id)
-        index.add(canonical, module_id)
+        index.register(m, module_id)
+    return scopes, errors
 
-    r = _Resolver(scopes, index)
+
+# Edge rules: each yields one relation's (source, target, line) sites for a scope.
+
+def _contains(r: _Resolver, s: Scope):
+    if s.parent is not None:
+        yield s.parent, s.qualname, s.line
+
+
+def _calls(r: _Resolver, s: Scope):
+    for parts, line in s.calls:
+        t = r.code_target(r.resolve_expr(parts, s.qualname))
+        if t:
+            yield s.qualname, t, line
+
+
+def _references(r: _Resolver, s: Scope):
+    for parts, line in s.refs:
+        t = r.code_target(r.resolve_expr(parts, s.qualname))
+        if t and t != s.qualname:
+            yield s.qualname, t, line
+
+
+def _decorated_by(r: _Resolver, s: Scope):
+    for parts, line in s.decorators:
+        t = r.code_target(r.resolve_expr(parts, s.parent or s.qualname))
+        if t:
+            yield s.qualname, t, line
+
+
+def _inherits(r: _Resolver, s: Scope):
+    if s.kind == Kind.CLASS:
+        for b in r.bases(s.qualname):
+            yield s.qualname, b, s.line
+
+
+def _overrides(r: _Resolver, s: Scope):
+    if s.kind == Kind.METHOD:
+        for base in r.mro(s.parent)[1:]:
+            overridden = _last_def(r.scopes[base].bindings.get(s.name, []))
+            if overridden:
+                yield s.qualname, overridden, s.line
+                return
+
+
+def _imports(r: _Resolver, s: Scope):
+    for dotted, level, line in s.imports:   # only modules have imports
+        target = r.import_target(dotted, level, s) or ""
+        if target.startswith(EXTERNAL_PREFIX):
+            t = target if target != EXTERNAL_PREFIX + "__future__" else None
+        else:   # `from pkg import CONSTANT` names no definition: fall back to the module
+            sym = r.symbol(r.resolve_qualname(target))
+            t = sym.qualname if sym else r.module_prefix(target)
+        if t and t != s.qualname:
+            yield s.qualname, t, line
+
+
+_EDGE_RULES = (
+    (Rel.CONTAINS, _contains),
+    (Rel.CALLS, _calls),
+    (Rel.REFERENCES, _references),
+    (Rel.DECORATED_BY, _decorated_by),
+    (Rel.INHERITS, _inherits),
+    (Rel.OVERRIDES, _overrides),
+    (Rel.IMPORTS, _imports),
+)
+
+
+def _emit_edges(r: _Resolver) -> list[dict]:
+    """Every rule's edges, one per (source, target, relation) with its first line and site count."""
     edges: dict[tuple[str, str, str], dict] = {}
+    for s in r.scopes.values():
+        for rel, rule in _EDGE_RULES:
+            for src, dst, line in rule(r, s):
+                e = edges.setdefault((src, dst, rel), {"source": src, "target": dst, "relation": rel,
+                                                       "line": line, "count": 0})
+                e["count"] += 1
+    return [e for key, e in edges.items() if not _superseded(key, edges)]
 
-    def add(src: str, dst: str, rel: str, line: int) -> None:
-        e = edges.setdefault((src, dst, rel), {"source": src, "target": dst, "relation": rel, "line": line, "count": 0})
-        e["count"] += 1
 
-    for s in scopes.values():
-        if s.parent is not None:
-            add(s.parent, s.qualname, Rel.CONTAINS, s.line)
-        for rel, sites in ((Rel.CALLS, s.calls), (Rel.REFERENCES, s.refs)):
-            for parts, line in sites:
-                t = r.code_target(r.resolve_expr(parts, s.qualname))
-                # Calls come first, so a call edge supersedes a reference edge between the same pair.
-                if t and not (rel == Rel.REFERENCES and (t == s.qualname or (s.qualname, t, Rel.CALLS) in edges)):
-                    add(s.qualname, t, rel, line)
-        for parts, line in s.decorators:
-            t = r.code_target(r.resolve_expr(parts, s.parent or s.qualname))
-            if t:
-                add(s.qualname, t, Rel.DECORATED_BY, line)
-        if s.kind == Kind.CLASS:
-            for b in r.bases(s.qualname):
-                add(s.qualname, b, Rel.INHERITS, s.line)
-        if s.kind == Kind.METHOD:
-            for base in r.mro(s.parent)[1:]:
-                overridden = _last_def(scopes[base].bindings.get(s.name, []))
-                if overridden:
-                    add(s.qualname, overridden, Rel.OVERRIDES, s.line)
-                    break
-        for dotted, level, line in s.imports:   # only modules have imports
-            target = r.import_target(dotted, level, s) or ""
-            if target.startswith(EXTERNAL_PREFIX):
-                t = target if target != EXTERNAL_PREFIX + "__future__" else None
-            else:   # `from pkg import CONSTANT` names no definition: fall back to the module
-                ref = r.resolve_qualname(target)
-                sym = r.symbol(ref)
-                t = sym.qualname if sym else r.module_prefix(target)
-            if t and t != s.qualname:
-                add(s.qualname, t, Rel.IMPORTS, line)
-
-    nodes = [_node(s) for s in scopes.values()]
-    externals = sorted({dst for _, dst, _ in edges if dst.startswith(EXTERNAL_PREFIX)})
-    nodes += [{"id": e, "label": e.removeprefix(EXTERNAL_PREFIX), "kind": Kind.EXTERNAL} for e in externals]
-    return {"nodes": nodes, "edges": list(edges.values()), "errors": errors}
+def _superseded(key: tuple[str, str, str], edges: dict[tuple[str, str, str], dict]) -> bool:
+    """A call edge supersedes a reference edge between the same pair, whichever rule ran first."""
+    src, dst, rel = key
+    return rel == Rel.REFERENCES and (src, dst, Rel.CALLS) in edges
 
 
 def _node(s: Scope) -> dict:
