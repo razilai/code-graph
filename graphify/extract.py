@@ -24,6 +24,7 @@ import os
 import sys
 import warnings
 from collections import defaultdict
+from collections.abc import Container, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -126,18 +127,6 @@ class _Ext:
 _Ref = _Sym | _Inst | _Super | _Ns | _Ext
 
 
-def _last_def(bindings: list[_Binding]) -> str | None:
-    """The scope the last def/class statement among a name's bindings defines, if any."""
-    defs = [b.qualname for b in bindings if isinstance(b, _Def)]
-    return defs[-1] if defs else None
-
-
-def _self_class(bindings: list[_Binding]) -> str | None:
-    """The class whose instance a name is, when its first binding is a method's `self`."""
-    first = bindings[0] if bindings else None
-    return first.cls if isinstance(first, _SelfParam) and first.instance else None
-
-
 def collect_files(root: Path) -> list[Path]:
     """Every .py file under root, skipping hidden, virtualenv and build dirs."""
     out: list[Path] = []
@@ -180,6 +169,21 @@ class Scope:
     imports: list[tuple[str, int, int]] = field(default_factory=list)   # (dotted, level, line)
     star_imports: list[tuple[str, int]] = field(default_factory=list)
     is_package: bool = False
+
+    def defined(self, name: str) -> str | None:
+        """The scope the last def/class statement binding name here defines, if any."""
+        defs = [b.qualname for b in self.bindings.get(name, ()) if isinstance(b, _Def)]
+        return defs[-1] if defs else None
+
+    def self_class(self, name: str) -> str | None:
+        """The class whose instance name is, when its first binding here is a method's `self`."""
+        bindings = self.bindings.get(name)
+        first = bindings[0] if bindings else None
+        return first.cls if isinstance(first, _SelfParam) and first.instance else None
+
+    def add_attr(self, name: str, binding: _AttrBinding, ctx: str) -> None:
+        """Record a class attribute assignment, written in scope ctx."""
+        self.attrs[name].append((binding, ctx))
 
 
 # --------------------------------------------------------------------------- pass 1
@@ -368,15 +372,15 @@ class _FileParser:
                 entry = _Value(p) if p else _Unknown()
             scope.bindings[target.id].append(entry)
             if scope.kind == Kind.CLASS and isinstance(entry, (_Value, _Ann)):
-                scope.attrs[target.id].append((entry, scope.qualname))
+                scope.add_attr(target.id, entry, scope.qualname)
             return
         if isinstance(target, ast.Attribute) and isinstance(target.value, ast.Name):
             # self.x = Foo()  /  self.x: Foo = ...  inside a method
-            cls = _self_class(scope.bindings.get(target.value.id, [])) if scope.kind == Kind.METHOD else None
+            cls = scope.self_class(target.value.id) if scope.kind == Kind.METHOD else None
             if cls and value is not None:
                 p = annotation_parts(value) if annotated else expr_parts(value)
                 if p:
-                    self.scopes[cls].attrs[target.attr].append((_Ann(p) if annotated else _Value(p), scope.qualname))
+                    self.scopes[cls].add_attr(target.attr, _Ann(p) if annotated else _Value(p), scope.qualname)
             return
         for name in _target_names(target):
             scope.bindings[name].append(_Unknown())
@@ -509,6 +513,10 @@ class _ModuleFile:
         """The module's own last name part, its label even when its id falls back to the path."""
         return self.dotted.rsplit(".", 1)[-1]
 
+    def module_id(self, taken: Container[str]) -> str:
+        """Its id: its dotted name, or its path when an earlier file (or a definition) took that name."""
+        return self.rel if self.dotted in taken else self.dotted
+
 
 def _module_file(root: Path, path: Path) -> _ModuleFile:
     rel = path.relative_to(root).with_suffix("")
@@ -536,11 +544,6 @@ class _ModuleIndex:
         self.by_name: dict[str, list[str]] = defaultdict(list)
         self.canonical: dict[str, str] = {}   # module id -> import name
         self.prefixes: set[str] = set()       # namespace packages
-
-    @staticmethod
-    def module_id(m: _ModuleFile, taken: dict[str, Scope]) -> str:
-        """m's id: its dotted name, or its path when two files (or a definition) map to that name."""
-        return m.rel if m.dotted in taken else m.dotted
 
     def register(self, m: _ModuleFile, module_id: str) -> None:
         """Make the parsed module m importable by its canonical name and by each suffix of its id."""
@@ -607,6 +610,21 @@ class _Resolver:
         """The definition a ref names, if it is code: a class, function or method, not a module."""
         s = self.symbol(ref)
         return s.qualname if s and s.kind != Kind.MODULE else None
+
+    def code_targets(self, sites: list[tuple[Parts, int]], ctx: str) -> Iterator[tuple[str, int]]:
+        """(target, line) for each expression site, written in scope ctx, that names code."""
+        for parts, line in sites:
+            t = self.code_target(self.resolve_expr(parts, ctx))
+            if t:
+                yield t, line
+
+    def overridden(self, method: Scope) -> str | None:
+        """The method a method overrides: the nearest definition of its name up its class's MRO."""
+        for base in self.mro(method.parent)[1:]:
+            found = self.scopes[base].defined(method.name)
+            if found:
+                return found
+        return None
 
     def instance(self, ref: _Ref | None) -> _Inst | None:
         cls = self.class_of(ref)
@@ -780,7 +798,7 @@ class _Resolver:
     def _class_member(self, classes: list[str], attr: str, depth: int) -> _Ref | None:
         for c in classes:
             s = self.scopes[c]
-            defined = _last_def(s.bindings.get(attr, []))
+            defined = s.defined(attr)
             if defined:
                 return _Sym(defined)
             if attr in s.attrs:
@@ -832,7 +850,7 @@ def _parse(index: _ModuleIndex) -> tuple[dict[str, Scope], list[str]]:
     scopes: dict[str, Scope] = {}
     errors: list[str] = []
     for m in index.files:
-        module_id = index.module_id(m, scopes)
+        module_id = m.module_id(scopes)
         try:
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore")
@@ -854,24 +872,19 @@ def _contains(r: _Resolver, s: Scope):
 
 
 def _calls(r: _Resolver, s: Scope):
-    for parts, line in s.calls:
-        t = r.code_target(r.resolve_expr(parts, s.qualname))
-        if t:
-            yield s.qualname, t, line
+    for t, line in r.code_targets(s.calls, s.qualname):
+        yield s.qualname, t, line
 
 
 def _references(r: _Resolver, s: Scope):
-    for parts, line in s.refs:
-        t = r.code_target(r.resolve_expr(parts, s.qualname))
-        if t and t != s.qualname:
+    for t, line in r.code_targets(s.refs, s.qualname):
+        if t != s.qualname:
             yield s.qualname, t, line
 
 
 def _decorated_by(r: _Resolver, s: Scope):
-    for parts, line in s.decorators:
-        t = r.code_target(r.resolve_expr(parts, s.parent or s.qualname))
-        if t:
-            yield s.qualname, t, line
+    for t, line in r.code_targets(s.decorators, s.parent or s.qualname):
+        yield s.qualname, t, line
 
 
 def _inherits(r: _Resolver, s: Scope):
@@ -882,11 +895,9 @@ def _inherits(r: _Resolver, s: Scope):
 
 def _overrides(r: _Resolver, s: Scope):
     if s.kind == Kind.METHOD:
-        for base in r.mro(s.parent)[1:]:
-            overridden = _last_def(r.scopes[base].bindings.get(s.name, []))
-            if overridden:
-                yield s.qualname, overridden, s.line
-                return
+        overridden = r.overridden(s)
+        if overridden:
+            yield s.qualname, overridden, s.line
 
 
 def _imports(r: _Resolver, s: Scope):
