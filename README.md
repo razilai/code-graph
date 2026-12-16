@@ -81,7 +81,7 @@ Read source only for the lines the graph points you to. Use grep for string lite
 
 ```
 graphify/extract.py   Python AST → scopes → resolved nodes + edges
-graphify/graph.py     build / load graph.json, name lookup, staleness check
+graphify/graph.py     build / open graph.json (refreshing it), name lookup
 graphify/query.py     search, explain, call trees, affected, path, outline
 graphify/cli.py       command line
 tests/                fixture project covering the resolution rules
