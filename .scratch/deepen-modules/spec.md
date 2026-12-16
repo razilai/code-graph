@@ -95,6 +95,7 @@ graph.json's format does not change and the schema version is not bumped.
 - The module index owns registering its suffix and canonical names (today done by the driver).
 - Each edge relation is produced by its own rule. "A call edge supersedes a reference edge between the same pair" is an explicit rule applied regardless of the order rules run in.
 - Module-id collision keeps the path-based fallback id, but the module's label becomes the module's real last name part instead of `py`. This is the only intended change in extraction output, and only in the collision case.
+- Module ids are settled during parsing, not when the index is built: the collision fallback depends on which ids the already-parsed scopes hold.
 
 **Binding and ref types (candidate 05)**
 - Binding entries and resolver refs become small immutable, hashable named types (refs are used in sets and memo keys). Their variants keep today's meaning: bindings def / self / import / value / ann / unknown / none; refs symbol / instance / super / namespace / external.
