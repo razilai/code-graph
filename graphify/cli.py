@@ -8,6 +8,7 @@ from pathlib import Path
 
 from graphify import query as Q
 from graphify.graph import ForeignGraph, Graph, NoGraph, OldSchema, Unreadable, build, open_graph
+from graphify.lookup import Ambiguous, NotFound, lookup
 from graphify.vocabulary import Kind
 
 
@@ -29,18 +30,17 @@ def _load(args) -> Graph:
 
 
 def _one(g: Graph, name: str, kind: str | None = None) -> str:
-    """The single node `name` refers to (of the given kind, if any), or exit listing the candidates."""
-    hits = [n for n in g.resolve(name) if kind in (None, g.nodes[n]["kind"])]
-    if not hits:
-        near = Q.search_scores(g, name)[:8]
+    """lookup(), exiting with the candidates when it fails."""
+    try:
+        return lookup(g, name, kind)
+    except NotFound as exc:
         msg = f"graphify: no {kind or 'node'} named {name!r}."
-        if near:
-            msg += " Closest:\n" + "\n".join("  " + Q.node_line(g, n) for _, n in near)
+        if exc.closest:
+            msg += " Closest:\n" + "\n".join("  " + Q.node_line(g, n) for n in exc.closest)
         sys.exit(msg)
-    if len(hits) > 1:
-        sys.exit(f"graphify: {name!r} is ambiguous ({len(hits)} matches); pass one id:\n"
-                 + "\n".join("  " + Q.node_line(g, n) for n in hits[:20]))
-    return hits[0]
+    except Ambiguous as exc:
+        sys.exit(f"graphify: {name!r} is ambiguous ({len(exc.candidates)} matches); pass one id:\n"
+                 + "\n".join("  " + Q.node_line(g, n) for n in exc.candidates[:20]))
 
 
 def _build(args) -> None:
