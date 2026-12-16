@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 from graphify import query as Q
-from graphify.graph import ForeignGraph, Graph, NoGraph, OldSchema, Unreadable, build, open_graph
+from graphify.graph import GRAPH_FILE, IN, OUT, ForeignGraph, Graph, NoGraph, OldSchema, Unreadable, build, open_graph
 from graphify.lookup import Ambiguous, NotFound, lookup
 from graphify.vocabulary import Kind
 
@@ -34,17 +34,17 @@ def _one(g: Graph, name: str, kind: str | None = None) -> str:
     try:
         return lookup(g, name, kind)
     except NotFound as exc:
-        msg = f"graphify: no {kind or 'node'} named {name!r}."
+        msg = f"graphify: no {exc.kind or 'node'} named {exc.name!r}."
         if exc.closest:
             msg += " Closest:\n" + "\n".join("  " + Q.node_line(g, n) for n in exc.closest)
         sys.exit(msg)
     except Ambiguous as exc:
-        sys.exit(f"graphify: {name!r} is ambiguous ({len(exc.candidates)} matches); pass one id:\n"
+        sys.exit(f"graphify: {exc.name!r} is ambiguous ({len(exc.candidates)} matches); pass one id:\n"
                  + "\n".join("  " + Q.node_line(g, n) for n in exc.candidates[:20]))
 
 
 def _build(args) -> None:
-    out, data = build(Path(args.dir), Path(args.out) if args.out else None)
+    out, data = build(Path(args.dir), Path(args.out) / GRAPH_FILE if args.out else None)
     print(f"{len(data['nodes'])} nodes, {len(data['edges'])} edges from "
           f"{len(data['meta']['files'])} files -> {os.path.relpath(out)}")
     for err in data["errors"][:20]:
@@ -72,7 +72,7 @@ def main(argv: list[str] | None = None) -> None:
     e.add_argument("-n", type=int, default=25, help="max entries per edge group")
     e.set_defaults(run=lambda g, a: Q.explain(g, _one(g, a.name), a.n))
 
-    for cmd, direction, text in (("callers", "in", "who calls NAME"), ("callees", "out", "what NAME calls")):
+    for cmd, direction, text in (("callers", IN, "who calls NAME"), ("callees", OUT, "what NAME calls")):
         c = sub.add_parser(cmd, help=text)
         c.add_argument("name")
         c.add_argument("-d", "--depth", type=int, default=1)

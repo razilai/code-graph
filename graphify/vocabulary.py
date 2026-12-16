@@ -26,8 +26,12 @@ class Kind:
     EXTERNAL = "external"          # a module outside the project, id is EXTERNAL_PREFIX + top-level name
 
 
-RELATIONS = (Rel.CONTAINS, Rel.CALLS, Rel.REFERENCES, Rel.IMPORTS, Rel.INHERITS, Rel.OVERRIDES,
-             Rel.DECORATED_BY)
-KINDS = (Kind.MODULE, Kind.CLASS, Kind.FUNCTION, Kind.METHOD, Kind.EXTERNAL)
+def _values(names: type) -> tuple[str, ...]:
+    """A vocabulary class's constants, in definition order."""
+    return tuple(v for k, v in vars(names).items() if k.isupper())
+
+
+RELATIONS = _values(Rel)
+KINDS = _values(Kind)
 
 EXTERNAL_PREFIX = "ext:"

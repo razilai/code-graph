@@ -4,9 +4,9 @@ from __future__ import annotations
 import json
 import os
 from collections import Counter, defaultdict
-from collections.abc import Collection
+from collections.abc import Callable, Collection
+from enum import Enum
 from pathlib import Path
-from typing import Callable
 
 from graphify.extract import collect_files, extract
 from graphify.vocabulary import Kind, Rel
@@ -15,14 +15,21 @@ GRAPH_DIR = "graphify-out"
 GRAPH_FILE = "graph.json"
 SCHEMA = 1
 
-OUT = "out"   # edge direction: from the node
-IN = "in"     # edge direction: into the node
+
+class Direction(str, Enum):
+    """Which of a node's edges to follow."""
+    OUT = "out"   # from the node
+    IN = "in"     # into the node
 
 
-def build(root: Path, out_dir: Path | None = None, *, graph_file: Path | None = None) -> tuple[Path, dict]:
-    """Extract root and write it to graph_file, else <out_dir or root/graphify-out>/graph.json."""
+OUT = Direction.OUT
+IN = Direction.IN
+
+
+def build(root: Path, graph_file: Path | None = None) -> tuple[Path, dict]:
+    """Extract root and write it to graph_file (default root/graphify-out/graph.json)."""
     root = root.resolve()
-    path = (graph_file or (out_dir or root / GRAPH_DIR) / GRAPH_FILE).resolve()
+    path = (graph_file or root / GRAPH_DIR / GRAPH_FILE).resolve()
     files = collect_files(root)
     data = extract(root, files)
     data["meta"] = {
@@ -60,10 +67,9 @@ def find_graph(start: Path) -> Path | None:
 class OpenError(Exception):
     """A graph could not be opened. `path` is the graph file concerned (None if none was found)."""
 
-    def __init__(self, path: Path | None, detail: str = ""):
-        super().__init__(f"{path}: {detail}" if detail else str(path))
+    def __init__(self, path: Path | None):
+        super().__init__(str(path))
         self.path = path
-        self.detail = detail
 
 
 class NoGraph(OpenError):
@@ -72,6 +78,13 @@ class NoGraph(OpenError):
 
 class Unreadable(OpenError):
     """The graph file could not be read or is not valid JSON; `detail` says why."""
+
+    def __init__(self, path: Path, detail: str):
+        super().__init__(path)
+        self.detail = detail
+
+    def __str__(self) -> str:
+        return f"{self.path}: {self.detail}"
 
 
 class ForeignGraph(OpenError):
@@ -96,7 +109,7 @@ def _stale_files(graph_file: Path, meta: dict) -> list[str]:
 
 
 def open_graph(graph_file: Path | None = None, *, refresh: bool = True,
-               on_rebuild: Callable[[Path], None] | None = None) -> "Graph":
+               on_rebuild: Callable[[Path], None] | None = None) -> Graph:
     """Open graph_file (default: nearest graphify-out/graph.json at or above the cwd), fresh.
 
     A stale graph (files added, removed or edited, or an older schema) is rebuilt into
@@ -118,7 +131,7 @@ def open_graph(graph_file: Path | None = None, *, refresh: bool = True,
     elif meta["schema"] != SCHEMA or _stale_files(path, meta):
         if on_rebuild:
             on_rebuild(path)
-        data = build(_project_root(path, meta), graph_file=path)[1]
+        data = build(_project_root(path, meta), path)[1]
     return Graph(data)
 
 
@@ -140,10 +153,10 @@ class Graph:
             if e["relation"] != Rel.CONTAINS:
                 self.degree.update((e["source"], e["target"]))
 
-    def edges(self, nid: str, direction: str, rels: Collection[str] | None = None) -> list[tuple[str, dict]]:
+    def edges(self, nid: str, direction: Direction | str, rels: Collection[str] | None = None) -> list[tuple[str, dict]]:
         """(other end, edge) for nid's edges in direction OUT or IN, of the given relations
-        (default all), in graph.json order."""
-        edges, end = (self._out, "target") if direction == OUT else (self._in, "source")
+        (default all), in graph.json order. Any other direction raises ValueError."""
+        edges, end = (self._out, "target") if Direction(direction) is OUT else (self._in, "source")
         return [(e[end], e) for e in edges.get(nid, ()) if rels is None or e["relation"] in rels]
 
     def members(self, module_id: str) -> list[tuple[str, int]]:

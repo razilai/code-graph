@@ -5,8 +5,8 @@ import math
 from collections import deque
 from collections.abc import Callable, Iterable
 
-from graphify.graph import IN, OUT, Graph
-from graphify.lookup import near_misses
+from graphify.graph import IN, OUT, Direction, Graph
+from graphify.lookup import closest
 from graphify.vocabulary import RELATIONS, Kind, Rel
 
 # relation -> (label for outgoing edges, label for incoming edges), in display order
@@ -40,7 +40,7 @@ def node_line(g: Graph, nid: str) -> str:
 
 
 def search(g: Graph, text: str, limit: int = 15) -> str:
-    hits = near_misses(g, text)[:limit]
+    hits = closest(g, text)[:limit]
     if not hits:
         return f"No nodes match {text!r}."
     lines = []
@@ -96,9 +96,9 @@ LINK_RELS = tuple(r for r in RELATIONS if r != Rel.CONTAINS)          # what `pa
 DEPENDENT_RELS = tuple(r for r in LINK_RELS if r != Rel.OVERRIDES)    # incoming: a dependent of the target
 
 
-def tree(g: Graph, nid: str, direction: str, rels: tuple[str, ...] = CALL_RELS, depth: int = 1,
+def tree(g: Graph, nid: str, direction: Direction, rels: tuple[str, ...] = CALL_RELS, depth: int = 1,
          limit: int = 200) -> str:
-    """Indented call tree. direction 'out' = callees, 'in' = callers."""
+    """Indented call tree. direction OUT = callees, IN = callers."""
     lines = [node_line(g, nid)]
     seen = {nid}
 

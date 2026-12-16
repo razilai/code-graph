@@ -18,7 +18,7 @@ class LookupFailed(Exception):
 
 
 class NotFound(LookupFailed):
-    """No node matches; `closest` holds up to 8 near-miss ids, best first."""
+    """No node matches; `closest` holds up to 8 of the closest() ids, best first."""
 
     def __init__(self, name: str, kind: str | None, closest: list[str]):
         super().__init__(name, kind)
@@ -42,7 +42,7 @@ def lookup(g: Graph, name: str, kind: str | None = None) -> str:
     """
     hits = [n for n in _matches(g, name) if kind in (None, g.nodes[n]["kind"])]
     if not hits:
-        raise NotFound(name, kind, near_misses(g, name)[:8])
+        raise NotFound(name, kind, closest(g, name)[:8])
     if len(hits) > 1:
         raise Ambiguous(name, kind, hits)
     return hits[0]
@@ -77,7 +77,7 @@ def _rank(g: Graph, ids: list[str]) -> list[str]:
     return sorted(ids, key=lambda n: (-g.degree[n], n))
 
 
-# --------------------------------------------------------------------------- near misses
+# --------------------------------------------------------------------------- closest matches
 
 _STOP = set("""a an and are as at be by can do does for from how i in is it of on or the
 this to what when where which who why with use used uses using code function method class""".split())
@@ -92,10 +92,10 @@ def _terms(text: str) -> list[str]:
     return [t for t in _ident_tokens(text) if len(t) > 1 and t not in _STOP]
 
 
-def near_misses(g: Graph, text: str) -> list[str]:
-    """Ids of nodes whose name, id, doc or signature match text's words, best first.
+def closest(g: Graph, text: str) -> list[str]:
+    """Ids of nodes whose name, id, doc or signature match text's words, closest first.
 
-    What `search` lists, and what NotFound offers instead of a name that matched nothing.
+    This is `search`'s ranking, and what NotFound offers instead of a name that matched nothing.
     """
     terms = _terms(text)
     whole = text.strip().lower()
