@@ -2,7 +2,7 @@
 
 Spec: `.scratch/deepen-modules/spec.md` (Testing Decisions).
 
-**What to build:** a test suite that fails loudly if any later refactor changes what graphify produces. Build graph.json for the existing fixture project and for a frozen, checked-in copy of the current package source, and compare each (excluding `meta`) to golden files captured now. Upgrade the query-output checks from substrings to exact text for every command. Pin today's resolver budget and file-order behaviour. No production code changes in this ticket.
+**What to build:** a test suite that fails loudly if any later refactor changes what code-graph produces. Build graph.json for the existing fixture project and for a frozen, checked-in copy of the current package source, and compare each (excluding `meta`) to golden files captured now. Upgrade the query-output checks from substrings to exact text for every command. Pin today's resolver budget and file-order behaviour. No production code changes in this ticket.
 
 **Blocked by:** None (can start immediately)
 

@@ -8,7 +8,7 @@ names across files with `_Resolver`: Python's scoping rules (local -> enclosing 
 module -> imports) plus light type inference (`x = Foo()`, `x: Foo`, `self.x = Foo()`,
 return annotations, `super()`).
 
-Edge relations (names defined in graphify.vocabulary):
+Edge relations (names defined in code_graph.vocabulary):
     contains      module/class/function -> the definition nested directly in it
     imports       module -> module or symbol it imports (or ext:<pkg> when external)
     calls         function/method/class/module -> function/method/class it calls
@@ -28,9 +28,9 @@ from collections.abc import Container, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from graphify.vocabulary import EXTERNAL_PREFIX, Kind, Rel
+from code_graph.vocabulary import EXTERNAL_PREFIX, Kind, Rel
 
-SKIP_DIRS = {"__pycache__", "node_modules", "site-packages", "graphify-out"}
+SKIP_DIRS = {"__pycache__", "node_modules", "site-packages", "code-graph-out"}
 OUTPUT_DIRS = {"venv", "env", "build", "dist"}   # skipped unless they are packages
 
 # A name chain such as ("self", "db", "query"). The head may instead be

@@ -1,4 +1,4 @@
-"""graphify command line: build a Python code graph, then query it."""
+"""code-graph command line: build a Python code graph, then query it."""
 from __future__ import annotations
 
 import argparse
@@ -7,29 +7,29 @@ import os
 import sys
 from pathlib import Path
 
-from graphify import query as Q
-from graphify.graph import SCHEMA, Graph, build, find_graph, stale_files
+from code_graph import query as Q
+from code_graph.graph import SCHEMA, Graph, build, find_graph, stale_files
 
 
 def _load(args) -> Graph:
     path = Path(args.graph) if args.graph else find_graph(Path.cwd())
     if path is None or not path.is_file():
-        sys.exit("graphify: no graphify-out/graph.json here or above. Run `graphify build [DIR]` first.")
+        sys.exit("code-graph: no code-graph-out/graph.json here or above. Run `code-graph build [DIR]` first.")
     try:
         data = json.loads(path.read_text())
     except (OSError, ValueError) as exc:
-        sys.exit(f"graphify: cannot read {path}: {exc}")
+        sys.exit(f"code-graph: cannot read {path}: {exc}")
     meta = data.get("meta") if isinstance(data, dict) else None
     if not (isinstance(meta, dict) and "root" in meta and "schema" in meta):
         # Written by upstream graphify or something else: never overwrite it unasked.
-        sys.exit(f"graphify: {path} was not written by graphify-lite. "
-                 "Run `graphify build DIR` to replace it, or pass --graph.")
+        sys.exit(f"code-graph: {path} was not written by code-graph. "
+                 "Run `code-graph build DIR` to replace it, or pass --graph.")
     if args.no_refresh:
         if meta["schema"] != SCHEMA:
-            sys.exit(f"graphify: {path} uses an older graph format. Run `graphify build DIR` "
+            sys.exit(f"code-graph: {path} uses an older graph format. Run `code-graph build DIR` "
                      "or drop --no-refresh.")
     elif meta["schema"] != SCHEMA or stale_files(path, meta):
-        print("graphify: graph is out of date, rebuilding...", file=sys.stderr)
+        print("code-graph: graph is out of date, rebuilding...", file=sys.stderr)
         data = build((path.parent / meta["root"]).resolve(), path.parent)[1]
     return Graph(data)
 
@@ -39,12 +39,12 @@ def _one(g: Graph, name: str, kind: str | None = None) -> str:
     hits = [n for n in g.resolve(name) if kind in (None, g.nodes[n]["kind"])]
     if not hits:
         near = Q.search_scores(g, name)[:8]
-        msg = f"graphify: no {kind or 'node'} named {name!r}."
+        msg = f"code-graph: no {kind or 'node'} named {name!r}."
         if near:
             msg += " Closest:\n" + "\n".join("  " + Q.node_line(g, n) for _, n in near)
         sys.exit(msg)
     if len(hits) > 1:
-        sys.exit(f"graphify: {name!r} is ambiguous ({len(hits)} matches); pass one id:\n"
+        sys.exit(f"code-graph: {name!r} is ambiguous ({len(hits)} matches); pass one id:\n"
                  + "\n".join("  " + Q.node_line(g, n) for n in hits[:20]))
     return hits[0]
 
@@ -58,14 +58,14 @@ def _build(args) -> None:
 
 
 def main(argv: list[str] | None = None) -> None:
-    p = argparse.ArgumentParser(prog="graphify", description=__doc__)
-    p.add_argument("--graph", help="path to graph.json (default: nearest graphify-out/graph.json)")
+    p = argparse.ArgumentParser(prog="code-graph", description=__doc__)
+    p.add_argument("--graph", help="path to graph.json (default: nearest code-graph-out/graph.json)")
     p.add_argument("--no-refresh", action="store_true", help="don't rebuild a stale graph")
     sub = p.add_subparsers(dest="cmd", required=True, metavar="COMMAND")
 
-    b = sub.add_parser("build", aliases=["update"], help="extract DIR into DIR/graphify-out/graph.json")
+    b = sub.add_parser("build", aliases=["update"], help="extract DIR into DIR/code-graph-out/graph.json")
     b.add_argument("dir", nargs="?", default=".")
-    b.add_argument("--out", help="output directory (default: DIR/graphify-out)")
+    b.add_argument("--out", help="output directory (default: DIR/code-graph-out)")
     b.set_defaults(run=None)
 
     s = sub.add_parser("search", help="rank nodes by name/doc match")

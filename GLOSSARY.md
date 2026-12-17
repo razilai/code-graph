@@ -1,11 +1,11 @@
-# graphify-lite
+# code-graph
 
 A code graph of a Python project, built from its source alone, that agents query for structure instead of reading files.
 
 ## The graph
 
 **Graph file**:
-The JSON file one build writes and later queries open: the graph's nodes, edges and a meta block recording where it was extracted from and from which files. By default `graphify-out/graph.json` under the project root.
+The JSON file one build writes and later queries open: the graph's nodes, edges and a meta block recording where it was extracted from and from which files. By default `code-graph-out/graph.json` under the project root.
 _Avoid_: graph.json (when another name is possible), cache, index
 
 **Stale graph**:
@@ -13,7 +13,7 @@ A graph file whose project has since gained, lost or changed a `.py` file, or th
 _Avoid_: outdated, dirty
 
 **Foreign graph**:
-A file at a graph file's path that graphify-lite did not write (no meta block); it is never overwritten unasked.
+A file at a graph file's path that code-graph did not write (no meta block); it is never overwritten unasked.
 
 **Node**:
 One definition in the graph: a module, class, function or method, or an external module.

@@ -1,4 +1,4 @@
-"""graphify command line: build a Python code graph, then query it."""
+"""code-graph command line: build a Python code graph, then query it."""
 from __future__ import annotations
 
 import argparse
@@ -6,26 +6,26 @@ import os
 import sys
 from pathlib import Path
 
-from graphify import query as Q
-from graphify.graph import GRAPH_FILE, IN, OUT, ForeignGraph, Graph, NoGraph, OldSchema, Unreadable, build, open_graph
-from graphify.lookup import Ambiguous, NotFound, lookup
-from graphify.vocabulary import Kind
+from code_graph import query as Q
+from code_graph.graph import GRAPH_FILE, IN, OUT, ForeignGraph, Graph, NoGraph, OldSchema, Unreadable, build, open_graph
+from code_graph.lookup import Ambiguous, NotFound, lookup
+from code_graph.vocabulary import Kind
 
 
 def _load(args) -> Graph:
     try:
         return open_graph(args.graph, refresh=not args.no_refresh, on_rebuild=lambda _: print(
-            "graphify: graph is out of date, rebuilding...", file=sys.stderr))
+            "code-graph: graph is out of date, rebuilding...", file=sys.stderr))
     except NoGraph:
-        sys.exit("graphify: no graphify-out/graph.json here or above. Run `graphify build [DIR]` first.")
+        sys.exit("code-graph: no code-graph-out/graph.json here or above. Run `code-graph build [DIR]` first.")
     except Unreadable as exc:
-        sys.exit(f"graphify: cannot read {exc.path}: {exc.detail}")
+        sys.exit(f"code-graph: cannot read {exc.path}: {exc.detail}")
     except ForeignGraph as exc:
         # Written by upstream graphify or something else: never overwrite it unasked.
-        sys.exit(f"graphify: {exc.path} was not written by graphify-lite. "
-                 "Run `graphify build DIR` to replace it, or pass --graph.")
+        sys.exit(f"code-graph: {exc.path} was not written by code-graph. "
+                 "Run `code-graph build DIR` to replace it, or pass --graph.")
     except OldSchema as exc:
-        sys.exit(f"graphify: {exc.path} uses an older graph format. Run `graphify build DIR` "
+        sys.exit(f"code-graph: {exc.path} uses an older graph format. Run `code-graph build DIR` "
                  "or drop --no-refresh.")
 
 
@@ -34,12 +34,12 @@ def _one(g: Graph, name: str, kind: str | None = None) -> str:
     try:
         return lookup(g, name, kind)
     except NotFound as exc:
-        msg = f"graphify: no {exc.kind or 'node'} named {exc.name!r}."
+        msg = f"code-graph: no {exc.kind or 'node'} named {exc.name!r}."
         if exc.closest:
             msg += " Closest:\n" + "\n".join("  " + Q.node_line(g, n) for n in exc.closest)
         sys.exit(msg)
     except Ambiguous as exc:
-        sys.exit(f"graphify: {exc.name!r} is ambiguous ({len(exc.candidates)} matches); pass one id:\n"
+        sys.exit(f"code-graph: {exc.name!r} is ambiguous ({len(exc.candidates)} matches); pass one id:\n"
                  + "\n".join("  " + Q.node_line(g, n) for n in exc.candidates[:20]))
 
 
@@ -52,14 +52,14 @@ def _build(args) -> None:
 
 
 def main(argv: list[str] | None = None) -> None:
-    p = argparse.ArgumentParser(prog="graphify", description=__doc__)
-    p.add_argument("--graph", help="path to graph.json (default: nearest graphify-out/graph.json)")
+    p = argparse.ArgumentParser(prog="code-graph", description=__doc__)
+    p.add_argument("--graph", help="path to graph.json (default: nearest code-graph-out/graph.json)")
     p.add_argument("--no-refresh", action="store_true", help="don't rebuild a stale graph")
     sub = p.add_subparsers(dest="cmd", required=True, metavar="COMMAND")
 
-    b = sub.add_parser("build", aliases=["update"], help="extract DIR into DIR/graphify-out/graph.json")
+    b = sub.add_parser("build", aliases=["update"], help="extract DIR into DIR/code-graph-out/graph.json")
     b.add_argument("dir", nargs="?", default=".")
-    b.add_argument("--out", help="output directory (default: DIR/graphify-out)")
+    b.add_argument("--out", help="output directory (default: DIR/code-graph-out)")
     b.set_defaults(run=None)
 
     s = sub.add_parser("search", help="rank nodes by name/doc match")

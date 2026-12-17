@@ -26,7 +26,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
 
-SKIP_DIRS = {"__pycache__", "node_modules", "site-packages", "graphify-out"}
+SKIP_DIRS = {"__pycache__", "node_modules", "site-packages", "code-graph-out"}
 OUTPUT_DIRS = {"venv", "env", "build", "dist"}   # skipped unless they are packages
 
 # A name chain such as ("self", "db", "query"). The head may instead be

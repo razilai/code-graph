@@ -6,7 +6,7 @@ import re
 from collections import deque
 from collections.abc import Callable, Iterable
 
-from graphify.graph import Graph
+from code_graph.graph import Graph
 
 # relation -> (label for outgoing edges, label for incoming edges), in display order
 REL_LABELS = {

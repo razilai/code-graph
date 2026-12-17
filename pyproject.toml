@@ -3,7 +3,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "graphify-lite"
+name = "code-graph"
 version = "0.1.0"
 description = "Python code graph for AI agents: query callers, callees, paths and impact instead of grepping."
 readme = "README.md"
@@ -16,12 +16,12 @@ dependencies = []
 test = ["pytest>=7"]
 
 [project.scripts]
-graphify = "graphify.cli:main"
+code-graph = "code_graph.cli:main"
 
 [tool.setuptools]
-packages = ["graphify"]
-package-dir = {"graphify" = "skills/graphify/graphify"}
+packages = ["code_graph"]
+package-dir = {"code_graph" = "skills/code-graph/code_graph"}
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["skills/graphify"]
+pythonpath = ["skills/code-graph"]

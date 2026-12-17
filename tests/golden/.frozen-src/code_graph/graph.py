@@ -1,4 +1,4 @@
-"""Build, store and load the code graph (graphify-out/graph.json)."""
+"""Build, store and load the code graph (code-graph-out/graph.json)."""
 from __future__ import annotations
 
 import json
@@ -6,15 +6,15 @@ import os
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from graphify.extract import collect_files, extract
+from code_graph.extract import collect_files, extract
 
-GRAPH_DIR = "graphify-out"
+GRAPH_DIR = "code-graph-out"
 GRAPH_FILE = "graph.json"
 SCHEMA = 1
 
 
 def build(root: Path, out_dir: Path | None = None) -> tuple[Path, dict]:
-    """Extract root and write <out_dir or root/graphify-out>/graph.json."""
+    """Extract root and write <out_dir or root/code-graph-out>/graph.json."""
     root = root.resolve()
     out_dir = (out_dir or root / GRAPH_DIR).resolve()
     files = collect_files(root)
@@ -43,7 +43,7 @@ def _fingerprint(root: Path, files: list[Path]) -> dict[str, int]:
 
 
 def find_graph(start: Path) -> Path | None:
-    """Nearest graphify-out/graph.json at or above start."""
+    """Nearest code-graph-out/graph.json at or above start."""
     start = start.resolve()
     for d in (start, *start.parents):
         p = d / GRAPH_DIR / GRAPH_FILE

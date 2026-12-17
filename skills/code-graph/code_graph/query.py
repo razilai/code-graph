@@ -5,9 +5,9 @@ import math
 from collections import deque
 from collections.abc import Callable, Iterable
 
-from graphify.graph import IN, OUT, Direction, Graph
-from graphify.lookup import closest
-from graphify.vocabulary import RELATIONS, Kind, Rel
+from code_graph.graph import IN, OUT, Direction, Graph
+from code_graph.lookup import closest
+from code_graph.vocabulary import RELATIONS, Kind, Rel
 
 # relation -> (label for outgoing edges, label for incoming edges), in display order
 REL_LABELS = {

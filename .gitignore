@@ -6,4 +6,4 @@ venv/
 build/
 dist/
 .pytest_cache/
-graphify-out/
+code-graph-out/

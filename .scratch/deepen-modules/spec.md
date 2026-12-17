@@ -1,4 +1,4 @@
-# Spec: Deepen graphify-lite's modules
+# Spec: Deepen code-graph's modules
 
 Status: resolved
 
@@ -6,7 +6,7 @@ Source: architecture review of 2026-12-16 (`/improve-codebase-architecture`), ca
 
 ## Problem Statement
 
-graphify-lite works, but its structure makes it harder to change safely than it should be:
+code-graph works, but its structure makes it harder to change safely than it should be:
 
 - Opening a graph is policy the CLI reimplements by hand: it parses graph.json itself, validates the meta block, decides whether to rebuild, and derives the project root a second time. One real bug comes out of this: when `--graph` points at a file not named `graph.json`, every stale run rebuilds into a sibling `graph.json` and the file actually read is never refreshed, so every later run rebuilds again.
 - Turning a user-supplied name into one node is split across three modules (resolution tiers in the graph module, kind filtering / ambiguity / near-miss messages in the CLI, near-miss scoring borrowed from the query module). None of the ambiguity or no-match behaviour is tested, and it can only be reached through the CLI.
@@ -32,37 +32,37 @@ graph.json's format does not change and the schema version is not bumped.
 
 ## User Stories
 
-1. As an agent using graphify, I want `graphify callers NAME` to keep printing exactly what it prints today, so that my existing prompts and parsing keep working.
-2. As an agent using graphify with `--graph path/to/custom.json`, I want a stale graph to be rebuilt into that same file, so that I stop paying a full rebuild on every query.
+1. As an agent using code-graph, I want `code-graph callers NAME` to keep printing exactly what it prints today, so that my existing prompts and parsing keep working.
+2. As an agent using code-graph with `--graph path/to/custom.json`, I want a stale graph to be rebuilt into that same file, so that I stop paying a full rebuild on every query.
 3. As an agent, I want the "graph is out of date, rebuilding..." notice to keep appearing on stderr when a rebuild happens, so that I can tell why a query was slow.
-4. As an agent, I want a graph written by upstream graphify to still be refused rather than overwritten, so that I never lose a graph I didn't ask graphify-lite to replace.
+4. As an agent, I want a graph written by upstream graphify to still be refused rather than overwritten, so that I never lose a graph I didn't ask code-graph to replace.
 5. As an agent running with `--no-refresh`, I want an old-schema graph to still be refused with the same message, so that I am told to rebuild instead of getting wrong answers.
-6. As an agent, I want the same message when no graph exists here or above, so that I know to run `graphify build`.
+6. As an agent, I want the same message when no graph exists here or above, so that I know to run `code-graph build`.
 7. As an agent, I want an unreadable or corrupt graph file to keep producing a clear "cannot read" message, so that I can fix or rebuild it.
 8. As an agent, I want an ambiguous name to keep listing the matching ids, so that I can pick one and retry.
 9. As an agent, I want a name with no match to keep listing the closest nodes, so that I can correct a typo without a separate search.
-10. As an agent running `graphify outline FILE`, I want only module matches to count, as today, so that a function sharing the file's name doesn't hijack the lookup.
+10. As an agent running `code-graph outline FILE`, I want only module matches to count, as today, so that a function sharing the file's name doesn't hijack the lookup.
 11. As an agent, I want every name form the README documents (full id, dotted suffix, bare name, `path/to/file.py`, `file.py:name`) to resolve exactly as before, so that the README stays true.
 12. As an agent, I want `search`, `explain`, `callers`, `callees`, `affected`, `path` and `outline` output to be byte-identical before and after this work, so that nothing downstream notices the refactor.
-13. As a graphify maintainer, I want opening a graph to be one call with named failure reasons, so that I can test refresh, schema and foreign-file rules without running the CLI.
-14. As a graphify maintainer, I want the project root of a graph derived in exactly one place, so that a fix to root handling applies everywhere.
-15. As a graphify maintainer, I want the CLI to contain only argument parsing and message printing, so that policy changes never need CLI edits.
-16. As a graphify maintainer, I want name lookup tested directly, including ambiguity, kind filtering and near-miss ranking, so that its rules are pinned down.
-17. As a graphify maintainer, I want query functions to only ever receive ids that name lookup produced, so that an unknown id can't surface as a raw KeyError.
-18. As a graphify maintainer, I want to rename or add a relation in one place, so that extraction, the Graph and queries can't drift apart.
-19. As a graphify maintainer, I want queries to ask the Graph "edges of X by relation and direction", so that each query reads as what it means rather than as list comprehensions over dicts.
-20. As a graphify maintainer, I want "members of a module" answered by the Graph, so that outline doesn't encode id dot-depth and file-matching rules itself.
-21. As a graphify maintainer, I want the extraction driver to read as three steps, so that I can find where a given edge is produced in seconds.
-22. As a graphify maintainer, I want the module index to register its own suffix and canonical names, so that the index is not shallow and its rules live with it.
-23. As a graphify maintainer, I want the "calls supersede references" rule stated explicitly, so that reordering the edge loop can't silently change the graph.
-24. As a graphify maintainer, I want the module-id collision case (two files mapping to one module id) covered by a test, so that its behaviour is deliberate.
-25. As a graphify maintainer, I want a colliding module's label to be its real module name rather than `py`, so that search and outline show something meaningful.
-26. As a graphify maintainer, I want binding entries and resolved refs to be named types, so that I read `ref.class_named()`-style questions instead of `ref[0] == "sym" and …[1]`.
-27. As a graphify maintainer, I want "is this ref a code target" and "which class does this ref name" answered once each, so that the three divergent copies disappear.
-28. As a graphify maintainer, I want the resolver's callers to never pass a depth, so that forgetting `+ 1` can't cause a wrong or non-terminating resolution.
-29. As a graphify maintainer, I want resolution results to stay independent of file order, so that the guarantee the per-depth memo provides today survives the refactor.
-30. As a graphify maintainer, I want a regression test for a long alias chain before the resolver is touched, so that the current budget behaviour is pinned down.
-31. As a graphify maintainer, I want a golden graph.json comparison, so that any refactor that changes extraction output fails loudly.
+13. As a code-graph maintainer, I want opening a graph to be one call with named failure reasons, so that I can test refresh, schema and foreign-file rules without running the CLI.
+14. As a code-graph maintainer, I want the project root of a graph derived in exactly one place, so that a fix to root handling applies everywhere.
+15. As a code-graph maintainer, I want the CLI to contain only argument parsing and message printing, so that policy changes never need CLI edits.
+16. As a code-graph maintainer, I want name lookup tested directly, including ambiguity, kind filtering and near-miss ranking, so that its rules are pinned down.
+17. As a code-graph maintainer, I want query functions to only ever receive ids that name lookup produced, so that an unknown id can't surface as a raw KeyError.
+18. As a code-graph maintainer, I want to rename or add a relation in one place, so that extraction, the Graph and queries can't drift apart.
+19. As a code-graph maintainer, I want queries to ask the Graph "edges of X by relation and direction", so that each query reads as what it means rather than as list comprehensions over dicts.
+20. As a code-graph maintainer, I want "members of a module" answered by the Graph, so that outline doesn't encode id dot-depth and file-matching rules itself.
+21. As a code-graph maintainer, I want the extraction driver to read as three steps, so that I can find where a given edge is produced in seconds.
+22. As a code-graph maintainer, I want the module index to register its own suffix and canonical names, so that the index is not shallow and its rules live with it.
+23. As a code-graph maintainer, I want the "calls supersede references" rule stated explicitly, so that reordering the edge loop can't silently change the graph.
+24. As a code-graph maintainer, I want the module-id collision case (two files mapping to one module id) covered by a test, so that its behaviour is deliberate.
+25. As a code-graph maintainer, I want a colliding module's label to be its real module name rather than `py`, so that search and outline show something meaningful.
+26. As a code-graph maintainer, I want binding entries and resolved refs to be named types, so that I read `ref.class_named()`-style questions instead of `ref[0] == "sym" and …[1]`.
+27. As a code-graph maintainer, I want "is this ref a code target" and "which class does this ref name" answered once each, so that the three divergent copies disappear.
+28. As a code-graph maintainer, I want the resolver's callers to never pass a depth, so that forgetting `+ 1` can't cause a wrong or non-terminating resolution.
+29. As a code-graph maintainer, I want resolution results to stay independent of file order, so that the guarantee the per-depth memo provides today survives the refactor.
+30. As a code-graph maintainer, I want a regression test for a long alias chain before the resolver is touched, so that the current budget behaviour is pinned down.
+31. As a code-graph maintainer, I want a golden graph.json comparison, so that any refactor that changes extraction output fails loudly.
 32. As a contributor, I want the package to stay Python 3.10-compatible, so that it runs on every Python the README promises.
 33. As a contributor, I want each deepening to land as its own green change, so that review and bisecting stay easy.
 34. As a future architecture reviewer, I want any candidate that turned out impossible recorded as an ADR, so that it isn't re-suggested.
@@ -70,9 +70,9 @@ graph.json's format does not change and the schema version is not bumped.
 ## Implementation Decisions
 
 **Graph opening (candidate 01)**
-- The graph module exposes one "open" interface: inputs are an optional explicit graph file (otherwise the nearest `graphify-out/graph.json` at or above the working directory) and whether refresh is allowed. Output is a Graph.
-- Failure reasons are distinct exception types (or one type with a reason): no graph found, unreadable, foreign (not written by graphify-lite), old schema with refresh disabled. Each carries the path. The CLI maps each to today's exact message.
-- When refreshing, the graph is rebuilt **into the file that was opened**, whatever its name. Building therefore accepts an output file, not only an output directory. `graphify build --out DIR` keeps writing `DIR/graph.json`.
+- The graph module exposes one "open" interface: inputs are an optional explicit graph file (otherwise the nearest `code-graph-out/graph.json` at or above the working directory) and whether refresh is allowed. Output is a Graph.
+- Failure reasons are distinct exception types (or one type with a reason): no graph found, unreadable, foreign (not written by code-graph), old schema with refresh disabled. Each carries the path. The CLI maps each to today's exact message.
+- When refreshing, the graph is rebuilt **into the file that was opened**, whatever its name. Building therefore accepts an output file, not only an output directory. `code-graph build --out DIR` keeps writing `DIR/graph.json`.
 - The open interface reports that a rebuild happened (callback or return flag; the graph module never prints). The CLI prints the existing stderr notice.
 - The project root of a graph is derived from its meta block in exactly one place.
 - The existing shallow load helper is folded into open or removed.

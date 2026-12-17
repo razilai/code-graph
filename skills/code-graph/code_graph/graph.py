@@ -1,4 +1,4 @@
-"""Build, store and open the code graph (graphify-out/graph.json)."""
+"""Build, store and open the code graph (code-graph-out/graph.json)."""
 from __future__ import annotations
 
 import json
@@ -8,10 +8,10 @@ from collections.abc import Callable, Collection
 from enum import Enum
 from pathlib import Path
 
-from graphify.extract import collect_files, extract
-from graphify.vocabulary import Kind, Rel
+from code_graph.extract import collect_files, extract
+from code_graph.vocabulary import Kind, Rel
 
-GRAPH_DIR = "graphify-out"
+GRAPH_DIR = "code-graph-out"
 GRAPH_FILE = "graph.json"
 SCHEMA = 1
 
@@ -27,7 +27,7 @@ IN = Direction.IN
 
 
 def build(root: Path, graph_file: Path | None = None) -> tuple[Path, dict]:
-    """Extract root and write it to graph_file (default root/graphify-out/graph.json)."""
+    """Extract root and write it to graph_file (default root/code-graph-out/graph.json)."""
     root = root.resolve()
     path = (graph_file or root / GRAPH_DIR / GRAPH_FILE).resolve()
     files = collect_files(root)
@@ -55,7 +55,7 @@ def _fingerprint(root: Path, files: list[Path]) -> dict[str, int]:
 
 
 def find_graph(start: Path) -> Path | None:
-    """Nearest graphify-out/graph.json at or above start."""
+    """Nearest code-graph-out/graph.json at or above start."""
     start = start.resolve()
     for d in (start, *start.parents):
         p = d / GRAPH_DIR / GRAPH_FILE
@@ -88,7 +88,7 @@ class Unreadable(OpenError):
 
 
 class ForeignGraph(OpenError):
-    """The file has no graphify-lite meta block (e.g. written by upstream graphify); never overwritten."""
+    """The file has no code-graph meta block (e.g. written by upstream graphify); never overwritten."""
 
 
 class OldSchema(OpenError):
@@ -110,7 +110,7 @@ def _stale_files(graph_file: Path, meta: dict) -> list[str]:
 
 def open_graph(graph_file: Path | None = None, *, refresh: bool = True,
                on_rebuild: Callable[[Path], None] | None = None) -> Graph:
-    """Open graph_file (default: nearest graphify-out/graph.json at or above the cwd), fresh.
+    """Open graph_file (default: nearest code-graph-out/graph.json at or above the cwd), fresh.
 
     A stale graph (files added, removed or edited, or an older schema) is rebuilt into
     the same file when refresh is allowed; on_rebuild is told the path first.

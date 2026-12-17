@@ -5,23 +5,23 @@ from pathlib import Path
 
 import pytest
 
-from graphify import extract as X
-from graphify import query as Q
-from graphify.cli import main
-from graphify import graph as G
-from graphify import lookup as L
-from graphify.graph import Graph, build
-from graphify.vocabulary import EXTERNAL_PREFIX, KINDS, RELATIONS, Kind, Rel
+from code_graph import extract as X
+from code_graph import query as Q
+from code_graph.cli import main
+from code_graph import graph as G
+from code_graph import lookup as L
+from code_graph.graph import Graph, build
+from code_graph.vocabulary import EXTERNAL_PREFIX, KINDS, RELATIONS, Kind, Rel
 
 # Golden graph.json snapshots (meta excluded) for the FILES fixture project and for a frozen copy of
 # the package source in tests/golden/.frozen-src (a hidden dir, so neither pytest, the import system
-# nor `graphify build` on this repo picks it up). A normal run only compares. To regenerate after a
+# nor `code-graph build` on this repo picks it up). A normal run only compares. To regenerate after a
 # deliberate change in extraction output, run
-#     GRAPHIFY_UPDATE_GOLDEN=1 pytest -k golden
+#     CODE_GRAPH_UPDATE_GOLDEN=1 pytest -k golden
 # and review the diff of tests/golden/*.json before committing it.
 GOLDEN = Path(__file__).parent / "golden"
 FROZEN_SRC = GOLDEN / ".frozen-src"
-UPDATE_GOLDEN = os.environ.get("GRAPHIFY_UPDATE_GOLDEN") == "1"
+UPDATE_GOLDEN = os.environ.get("CODE_GRAPH_UPDATE_GOLDEN") == "1"
 
 FILES = {
     "pkg/__init__.py": """
@@ -197,7 +197,7 @@ def test_graph_matches_golden(tmp_path, name):
     if UPDATE_GOLDEN:
         golden.write_text(_snapshot(data))
         pytest.skip(f"regenerated {golden}")
-    assert golden.is_file(), f"missing {golden}; see GRAPHIFY_UPDATE_GOLDEN at the top of this file"
+    assert golden.is_file(), f"missing {golden}; see CODE_GRAPH_UPDATE_GOLDEN at the top of this file"
     assert _snapshot(data) == golden.read_text()
 
 
@@ -543,11 +543,11 @@ def _cli_graph(root: Path, case: str) -> Path:
 
 
 CLI_OPEN_FAILURES = {
-    "unreadable": "graphify: cannot read {path}: Expecting property name enclosed in double quotes: "
+    "unreadable": "code-graph: cannot read {path}: Expecting property name enclosed in double quotes: "
                   "line 1 column 2 (char 1)",
-    "foreign": "graphify: {path} was not written by graphify-lite. Run `graphify build DIR` to replace it, "
+    "foreign": "code-graph: {path} was not written by code-graph. Run `code-graph build DIR` to replace it, "
                "or pass --graph.",
-    "old schema": "graphify: {path} uses an older graph format. Run `graphify build DIR` or drop --no-refresh.",
+    "old schema": "code-graph: {path} uses an older graph format. Run `code-graph build DIR` or drop --no-refresh.",
 }
 
 
@@ -561,16 +561,16 @@ def test_cli_open_failure_messages(tmp_path, case):
 
 CLI_LOOKUP_FAILURES = {
     "explain validate": """
-        graphify: 'validate' is ambiguous (2 matches); pass one id:
+        code-graph: 'validate' is ambiguous (2 matches); pass one id:
           [method] pkg.models.Base.validate  pkg/models.py:5-6
           [method] pkg.models.User.validate  pkg/models.py:9-10
     """,
     "callers databse.query": """
-        graphify: no node named 'databse.query'. Closest:
+        code-graph: no node named 'databse.query'. Closest:
           [method] pkg.db.Database.query  pkg/db.py:2-3
     """,
     "outline nothere.py": """
-        graphify: no module named 'nothere.py'.
+        code-graph: no module named 'nothere.py'.
     """,
 }
 
@@ -587,7 +587,7 @@ def test_cli_no_graph_message(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     with pytest.raises(SystemExit) as exc:
         main(["search", "f"])
-    assert exc.value.code == "graphify: no graphify-out/graph.json here or above. Run `graphify build [DIR]` first."
+    assert exc.value.code == "code-graph: no code-graph-out/graph.json here or above. Run `code-graph build [DIR]` first."
 
 
 def test_cli_reports_rebuilding_on_stderr(tmp_path, monkeypatch, capsys):
@@ -595,7 +595,7 @@ def test_cli_reports_rebuilding_on_stderr(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     main(["search", "f"])
     captured = capsys.readouterr()
-    assert captured.err == "graphify: graph is out of date, rebuilding...\n"
+    assert captured.err == "code-graph: graph is out of date, rebuilding...\n"
     assert "m.f" in captured.out
 
 
@@ -644,7 +644,7 @@ def test_open_unreadable_graph(tmp_path):
 @pytest.mark.parametrize("data", [{"nodes": [], "edges": []}, {"nodes": [], "links": [], "graph": {}}, []])
 def test_open_foreign_graph_is_left_untouched(tmp_path, data):
     write(tmp_path, {"m.py": "def f():\n    pass\n"})
-    path = tmp_path / "graphify-out" / "graph.json"
+    path = tmp_path / "code-graph-out" / "graph.json"
     path.parent.mkdir()
     path.write_text(text := json.dumps(data))
     with pytest.raises(G.ForeignGraph) as exc:
@@ -695,7 +695,7 @@ def test_open_rebuilds_a_stale_graph(tmp_path, change, gone, new):
 def test_update_alias_builds(tmp_path):
     write(tmp_path, {"m.py": "def f():\n    pass\n"})
     main(["update", str(tmp_path)])
-    assert (tmp_path / "graphify-out" / "graph.json").is_file()
+    assert (tmp_path / "code-graph-out" / "graph.json").is_file()
     main(["build", str(tmp_path), "--out", str(tmp_path / "out")])
     assert (tmp_path / "out" / "graph.json").is_file()
 

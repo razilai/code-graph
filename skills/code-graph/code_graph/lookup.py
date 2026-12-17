@@ -4,8 +4,8 @@ from __future__ import annotations
 import math
 import re
 
-from graphify.graph import Graph
-from graphify.vocabulary import EXTERNAL_PREFIX, Kind
+from code_graph.graph import Graph
+from code_graph.vocabulary import EXTERNAL_PREFIX, Kind
 
 
 class LookupFailed(Exception):
