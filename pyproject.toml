@@ -20,6 +20,8 @@ graphify = "graphify.cli:main"
 
 [tool.setuptools]
 packages = ["graphify"]
+package-dir = {"graphify" = "skills/graphify/graphify"}
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["skills/graphify"]

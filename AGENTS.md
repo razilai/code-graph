@@ -2,8 +2,8 @@
 
 This repo is graphify-lite: a Python-only code graph for agents (see README.md).
 
-- Code lives in `graphify/` (extract → graph → query → cli)
-- Use the tool on itself for structure questions: `python -m graphify outline graphify/extract.py`,
+- The repo is a skill: `skills/graphify/SKILL.md` plus the package in `skills/graphify/graphify/` (extract → graph → query → cli)
+- Use the tool on itself for structure questions: `PYTHONPATH=skills/graphify python -m graphify outline skills/graphify/graphify/extract.py`,
   `python -m graphify callers NAME`, `python -m graphify affected NAME`. Do not use the graph as
   evidence when the task concerns the graph's correctness itself.
 - New resolution behaviour needs a case in `tests/test_graphify.py`. Run `pytest` (or
